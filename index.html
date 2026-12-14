@@ -95,13 +95,12 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <h1 class="text-xl font-bold text-slate-800">客戶詢價追蹤</h1>
-          <button id="addQuoteTopBtn" onclick="openQuoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition">＋ 新增詢價</button>
+          <button id="addQuoteTopBtn" onclick="openQuoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition">＋ 完整表單新增</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 relative">
-          <select id="categoryFilterSelect" onchange="renderBoard()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 font-medium text-slate-700"></select>
           <select id="quoteCatFilterSelect" onchange="renderBoard()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 font-medium text-slate-700"></select>
-          <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 品項..." class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg w-44 focus:outline-none focus:border-indigo-500" />
+          <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 品項..." class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg w-48 focus:outline-none focus:border-indigo-500" />
 
           <!-- 個人看板欄位顯示自訂 -->
           <div class="relative">
@@ -110,9 +109,11 @@
             </button>
             <div id="colMenuDropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200 p-3 z-30 text-xs space-y-2">
               <div class="font-bold text-slate-700 border-b border-slate-100 pb-1.5">自訂顯示欄位</div>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_status', this.checked)" class="rounded text-indigo-600"><span>案件狀態</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_priority', this.checked)" class="rounded text-indigo-600"><span>急件程度</span></label>
               <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_quote_no', this.checked)" class="rounded text-indigo-600"><span>凌越報價單號</span></label>
-              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_channel', this.checked)" class="rounded text-indigo-600"><span>來源 / 產品線</span></label>
-              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_quote_category', this.checked)" class="rounded text-indigo-600"><span>報價類別 (24彩標)</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_channel', this.checked)" class="rounded text-indigo-600"><span>來源</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_quote_category', this.checked)" class="rounded text-indigo-600"><span>報價類別 (25彩標)</span></label>
               <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_files', this.checked)" class="rounded text-indigo-600"><span>圖面與報價上傳</span></label>
               <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_latest_comm', this.checked)" class="rounded text-indigo-600"><span>最新溝通紀錄</span></label>
               <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_owner', this.checked)" class="rounded text-indigo-600"><span>負責業務</span></label>
@@ -128,7 +129,7 @@
         </div>
       </div>
 
-      <!-- 多視角快篩膠囊 + 事業體篩選列 -->
+      <!-- 多視角快篩膠囊 + 來源篩選列 -->
       <div class="bg-white p-2 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs monday-shadow">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-[11px] font-bold text-slate-400 px-1.5">⚡ 快速視角：</span>
@@ -144,12 +145,12 @@
         </div>
 
         <div id="channelFilters" class="flex flex-wrap items-center gap-1 border-t md:border-t-0 pt-1.5 md:pt-0 border-slate-100">
-          <button onclick="setChannelFilter('ALL')" data-ch="ALL" class="ch-btn px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">全事業體</button>
+          <button onclick="setChannelFilter('ALL')" data-ch="ALL" class="ch-btn px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold">全部來源</button>
           <button onclick="setChannelFilter('通產')" data-ch="通產" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">通產</button>
-          <button onclick="setChannelFilter('格智')" data-ch="格智" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">格智膠帶</button>
+          <button onclick="setChannelFilter('格智')" data-ch="格智" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">格智工業</button>
           <button onclick="setChannelFilter('拋光蝸牛')" data-ch="拋光蝸牛" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">拋光蝸牛</button>
           <button onclick="setChannelFilter('貓頭鷹')" data-ch="貓頭鷹" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">智能櫃</button>
-          <button onclick="setChannelFilter('一申')" data-ch="一申" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">一申</button>
+          <button onclick="setChannelFilter('一申')" data-ch="一申" class="ch-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">一申全球</button>
         </div>
       </div>
 
@@ -181,11 +182,11 @@
       <button onclick="clearBatchSelection()" class="text-slate-400 hover:text-white ml-1">✕ 取消</button>
     </div>
 
-    <!-- 視圖 2：戰情儀表板 (Monday.com 風格) -->
+    <!-- 視圖 2：戰情儀表板 -->
     <main id="view-dashboard" class="hidden flex-1 overflow-y-auto p-6 custom-scrollbar space-y-5 bg-[#f5f6f8]">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-bold text-slate-800">03_報價歷程追蹤｜戰情儀表板</h1>
+          <h1 class="text-xl font-bold text-slate-800">戰情儀表板</h1>
           <p class="text-xs text-slate-500 mt-0.5">點擊卡片右上角漏斗圖示，可直接連動主看板篩選對應案件</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -197,7 +198,7 @@
             <option value="2024">2024 年度</option>
           </select>
           <select id="dashSourceFilter" onchange="renderDashboard()" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">全事業體</option>
+            <option value="ALL">全部來源</option>
             <option value="通產">通產</option>
             <option value="格智">格智工業</option>
             <option value="拋光蝸牛">拋光蝸牛</option>
@@ -207,8 +208,8 @@
         </div>
       </div>
 
-      <!-- 第一排：各業務 詢價未報價 筆數 -->
-      <div id="dashRow1Cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+      <!-- 第一排：4 位報價人員 詢價未報價筆數 -->
+      <div id="dashRow1Cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
       <!-- 第二排：已報價追蹤筆數 / 潛在商機金額 / 轉訂單金額 / 未成交金額 -->
       <div id="dashRow2Cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
@@ -247,7 +248,7 @@
     </main>
   </div>
 
-  <!-- 報價類別 24 色彈出選單 (Monday.com 風格) -->
+  <!-- 報價類別 25 色彈出選單 (Monday.com 風格) -->
   <div id="catPickerOverlay" onclick="closeCatPicker()" class="hidden fixed inset-0 z-40"></div>
   <div id="catPickerPopover" class="hidden fixed z-50 bg-white rounded-xl shadow-2xl border border-slate-200 p-3.5 w-[540px] max-w-[95vw]">
     <div class="flex items-center justify-between mb-2.5 pb-1.5 border-b border-slate-100">
@@ -257,7 +258,7 @@
     <div id="catPickerGrid" class="grid grid-cols-4 gap-2"></div>
   </div>
 
-  <!-- Modal 1：新增 / 編輯詢報價對話框 -->
+  <!-- Modal 1：完整新增 / 編輯對話框 -->
   <div id="quoteModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[92vh] flex flex-col">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -276,11 +277,11 @@
             <input type="text" id="f_quote_no" placeholder="未報價可先留空" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:border-indigo-500 focus:outline-none" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">來源 / 事業體 *</label>
+            <label class="block font-semibold text-slate-700 mb-1">來源 *</label>
             <select id="f_channel" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:border-indigo-500 focus:outline-none"></select>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">報價類別 (24類)</label>
+            <label class="block font-semibold text-slate-700 mb-1">報價類別 (25類)</label>
             <select id="f_quote_category" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:border-indigo-500 focus:outline-none"></select>
           </div>
           <div>
@@ -360,7 +361,6 @@
           </div>
         </div>
 
-        <!-- 獨立雙檔案上傳區 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
           <div class="p-3 rounded-xl border border-dashed border-sky-300 bg-sky-50/50 space-y-1.5">
             <label class="block font-bold text-sky-900">📐 客戶圖面 / 詢價原始附件</label>
@@ -443,7 +443,6 @@
         </div>
       </div>
 
-      <!-- 獨立收納區 A：客戶圖面 -->
       <div class="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
         <div class="flex items-center justify-between">
           <span class="font-bold text-sky-900">📐 客戶圖面 / 詢價原始附件</span>
@@ -455,7 +454,6 @@
         <div id="dw_cust_files_list" class="space-y-1 text-[11px]"></div>
       </div>
 
-      <!-- 獨立收納區 B：我方報價單 -->
       <div class="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200 space-y-2">
         <div class="flex items-center justify-between">
           <span class="font-bold text-indigo-900">📄 我方報價單檔案</span>
@@ -467,7 +465,6 @@
         <div id="dw_quote_files_list" class="space-y-1 text-[11px]"></div>
       </div>
 
-      <!-- 歷史相似報價參考 -->
       <div class="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80">
         <div class="font-bold text-amber-900 mb-2 flex items-center justify-between">
           <span>🔍 同客戶／同類別歷史相似報價參考</span>
@@ -476,7 +473,6 @@
         <div id="dw_history_list" class="space-y-1.5 max-h-28 overflow-y-auto custom-scrollbar"></div>
       </div>
 
-      <!-- 溝通歷程時間軸 -->
       <div>
         <h4 class="font-bold text-slate-700 mb-2">💬 客戶溝通與簽核歷程時間軸</h4>
         <div id="dw_logs_list" class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1"></div>
@@ -565,26 +561,17 @@
     const BUILTIN_URL = 'https://zwhxuzqkggeitzoigvms.supabase.co';
     const BUILTIN_KEY = 'sb_publishable_FxuH1A7wW0VJ5MFJuWpWEQ_jPSjKDly';
 
-    const PRODUCT_CATEGORIES = [
+    // 精簡後的「來源」選項（與 25 類報價類別徹底區分）
+    const SOURCES = [
       '通產-國內',
       '通產-國外',
-      '通產-押出模頭',
-      '通產-模具/模仁（免對眼/內外模）',
-      '通產-蜂巢板/分流器',
-      '通產-法蘭/轉接法蘭',
-      '通產-眼模/模嘴',
-      '通產-中心針/導管',
-      '通產-濾網/換網器',
-      '通產-校正套/定型模',
-      '通產-電熱片/加熱元件',
-      '通產-研磨/維修代工',
-      '通產-備品/特殊工具',
-      '格智工業-工業膠帶',
-      '拋光蝸牛-研磨設備/耗材',
+      '格智工業',
+      '拋光蝸牛',
       '貓頭鷹智能櫃',
       '一申全球'
     ];
 
+    // Monday.com 25 種報價類別彩標（新增：膠帶）
     const QUOTE_CATEGORIES = [
       { name: '機頭', bg: '#e2445c', text: '#ffffff' },
       { name: '押周-法蘭', bg: '#66ccff', text: '#1e293b' },
@@ -609,18 +596,19 @@
       { name: '過線模/拉絲模', bg: '#9cd326', text: '#1e293b' },
       { name: '押周-導料頭', bg: '#bba488', text: '#ffffff' },
       { name: '貿易-電熱', bg: '#cab641', text: '#ffffff' },
-      { name: '加工', bg: '#784bd1', text: '#ffffff' }
+      { name: '加工', bg: '#784bd1', text: '#ffffff' },
+      { name: '膠帶', bg: '#00a870', text: '#ffffff' }
     ];
 
     const OPERATORS = ['Tina', '劉義春', '余佳臻', 'Eason', '鍾政興', '張維真', '戴雯婷'];
     const USER_META = {
-      'Tina':   { short: 'T', color: '#00875a', dashLabel: '通產_TINA' },
-      '劉義春': { short: '春', color: '#4f46e5', dashLabel: '通產_春' },
-      '余佳臻': { short: '臻', color: '#db2777', dashLabel: '通產_余佳臻' },
-      'Eason':  { short: 'E', color: '#2563eb', dashLabel: '通產_EASON' },
-      '鍾政興': { short: '興', color: '#d97706', dashLabel: '通產_ASHIN' },
-      '張維真': { short: '真', color: '#0891b2', dashLabel: '通產_張維真' },
-      '戴雯婷': { short: '婷', color: '#7c3aed', dashLabel: '通產_戴雯婷' }
+      'Tina':   { short: 'T', color: '#00875a' },
+      '劉義春': { short: '春', color: '#4f46e5' },
+      '余佳臻': { short: '臻', color: '#db2777' },
+      'Eason':  { short: 'E', color: '#2563eb' },
+      '鍾政興': { short: '興', color: '#d97706' },
+      '張維真': { short: '真', color: '#0891b2' },
+      '戴雯婷': { short: '婷', color: '#7c3aed' }
     };
 
     const DEFAULT_USER_PERMS = {
@@ -667,6 +655,8 @@
     let editingExistingQuoteFiles = [];
 
     let visibleCols = {
+      col_status: true,
+      col_priority: true,
       col_quote_no: true,
       col_channel: true,
       col_quote_category: true,
@@ -681,11 +671,11 @@
     };
 
     const STATUS_GROUPS = [
-      { key: '新詢價/評估中', color: '#f59e0b', bg: 'bg-amber-50/80' },
-      { key: '已報價/追蹤中', color: '#3b82f6', bg: 'bg-blue-50/80' },
-      { key: '主管審核/議價中', color: '#8b5cf6', bg: 'bg-purple-50/80' },
-      { key: '已成交/轉訂單', color: '#10b981', bg: 'bg-emerald-50/80' },
-      { key: '未成交/結案', color: '#64748b', bg: 'bg-slate-100' }
+      { key: '新詢價/評估中', color: '#f59e0b', bg: 'bg-amber-50/80', pillBg: '#fef3c7', pillText: '#b45309' },
+      { key: '已報價/追蹤中', color: '#3b82f6', bg: 'bg-blue-50/80', pillBg: '#dbeafe', pillText: '#1d4ed8' },
+      { key: '主管審核/議價中', color: '#8b5cf6', bg: 'bg-purple-50/80', pillBg: '#ede9fe', pillText: '#6d28d9' },
+      { key: '已成交/轉訂單', color: '#10b981', bg: 'bg-emerald-50/80', pillBg: '#d1fae5', pillText: '#047857' },
+      { key: '未成交/結案', color: '#64748b', bg: 'bg-slate-100', pillBg: '#f1f5f9', pillText: '#475569' }
     ];
 
     function getCurrentUser() { return document.getElementById('currentUserSelect').value; }
@@ -796,10 +786,7 @@
     }
 
     function populateCategoryOptions() {
-      document.getElementById('f_channel').innerHTML = PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
-      document.getElementById('categoryFilterSelect').innerHTML = `<option value="ALL">📂 全部來源（${PRODUCT_CATEGORIES.length}）</option>` +
-        PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
-
+      document.getElementById('f_channel').innerHTML = SOURCES.map(c => `<option value="${c}">${c}</option>`).join('');
       document.getElementById('f_quote_category').innerHTML = `<option value="">-- 未指定 --</option>` +
         QUOTE_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
       document.getElementById('quoteCatFilterSelect').innerHTML = `<option value="ALL">🏷️ 全部報價類別（${QUOTE_CATEGORIES.length}）</option>` +
@@ -828,7 +815,7 @@
       pop.classList.remove('hidden');
       document.getElementById('catPickerOverlay').classList.remove('hidden');
       const left = Math.min(rect.left, window.innerWidth - 560);
-      const top = Math.min(rect.bottom + 6, window.innerHeight - 310);
+      const top = Math.min(rect.bottom + 6, window.innerHeight - 330);
       pop.style.left = Math.max(12, left) + 'px';
       pop.style.top = Math.max(12, top) + 'px';
     }
@@ -1060,6 +1047,53 @@
       await loadAllData();
     }
 
+    // 群組底部：試算表式直接打字新增（按 Enter 立即建立）
+    async function quickAddQuote(statusKey, idx) {
+      if (isViewer()) return alert('目前權限不可新增案件');
+      const sumEl = document.getElementById(`qa_summary_${idx}`);
+      const custEl = document.getElementById(`qa_customer_${idx}`);
+      const summary = (sumEl?.value || '').trim();
+      if (!summary) return;
+
+      const customer = (custEl?.value || '').trim() || '待補客戶';
+      const user = getCurrentUser();
+      const today = new Date().toISOString().slice(0, 10);
+      const d3 = new Date(); d3.setDate(d3.getDate() + 3);
+
+      sumEl.disabled = true;
+      if (custEl) custEl.disabled = true;
+
+      const { error } = await supabaseClient.from('quotations').insert([{
+        status: statusKey,
+        summary,
+        customer_name: customer,
+        owner: user,
+        channel: SOURCES[0],
+        priority: '一般',
+        currency: 'NTD (未稅)',
+        amount: 0,
+        inquiry_date: today,
+        next_follow_date: d3.toISOString().slice(0, 10),
+        updated_at: new Date().toISOString(),
+        updated_by: user
+      }]);
+
+      if (error) {
+        alert('快速新增失敗：' + error.message);
+        sumEl.disabled = false;
+        if (custEl) custEl.disabled = false;
+        return;
+      }
+      await loadAllData();
+    }
+
+    function handleQuickAddKey(e, statusKey, idx) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        quickAddQuote(statusKey, idx);
+      }
+    }
+
     function escapeHtml(str) {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
@@ -1067,7 +1101,6 @@
     function renderBoard() {
       const container = document.getElementById('boardGroupsContainer');
       const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
-      const catFilter = document.getElementById('categoryFilterSelect').value;
       const qCatFilter = document.getElementById('quoteCatFilterSelect').value;
       const myName = getCurrentUser();
       const hideAmt = canHideAmount();
@@ -1076,7 +1109,6 @@
         const ch = q.channel || '';
         const qCat = q.quote_category || '';
         const matchCh = currentChannel === 'ALL' || ch.includes(currentChannel);
-        const matchCat = catFilter === 'ALL' || ch === catFilter;
         const matchQCat = qCatFilter === 'ALL' || qCat === qCatFilter;
         const matchKw = !keyword || (q.quote_no || '').toLowerCase().includes(keyword) ||
           (q.customer_name || '').toLowerCase().includes(keyword) ||
@@ -1092,16 +1124,16 @@
         const matchExtraOwner = !extraOwnerFilter || (q.owner || '').includes(extraOwnerFilter);
         const matchExtraStatus = !extraStatusFilter || (q.status || '新詢價/評估中') === extraStatusFilter;
 
-        return matchCh && matchCat && matchQCat && matchKw && matchQv && matchExtraOwner && matchExtraStatus;
+        return matchCh && matchQCat && matchKw && matchQv && matchExtraOwner && matchExtraStatus;
       });
       lastFilteredQuotes = filtered;
 
-      container.innerHTML = STATUS_GROUPS.map(grp => {
+      container.innerHTML = STATUS_GROUPS.map((grp, grpIdx) => {
         const rows = filtered.filter(q => (q.status || '新詢價/評估中') === grp.key);
         const sumAmt = rows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
 
         const rowsHtml = rows.length === 0
-          ? `<tr><td colspan="15" class="py-3.5 px-4 text-center text-slate-400 text-xs">目前此階段尚無符合條件的案件</td></tr>`
+          ? `<tr><td colspan="17" class="py-3.5 px-4 text-center text-slate-400 text-xs">目前此階段尚無符合條件的案件</td></tr>`
           : rows.map(r => {
               const safeJson = JSON.stringify(r).replace(/'/g, "&apos;");
               const editable = canEditRow(r);
@@ -1116,12 +1148,8 @@
               const overdue = isOverdue(r.next_follow_date || r.due_date, r.status);
               const isChecked = selectedIds.has(r.id);
 
-              const priorityTag = r.priority === '特急'
-                ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold mr-1 flex-shrink-0">🔥特急</span>`
-                : (r.priority === '急件' ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold mr-1 flex-shrink-0">⚡急件</span>` : '');
-
               const latestCommHtml = latest
-                ? `<div onclick='openDrawer(${safeJson}, true)' class="cursor-pointer group max-w-[190px]">
+                ? `<div onclick='openDrawer(${safeJson}, true)' class="cursor-pointer group max-w-[180px]">
                      <div class="flex items-center gap-1 text-[10px] text-slate-400">
                        <span class="font-semibold text-indigo-600">${escapeHtml(latest.author || '')}</span>
                        <span>· ${escapeHtml(latest.channel || '溝通')}</span>
@@ -1131,34 +1159,46 @@
                 : `<div onclick='openDrawer(${safeJson}, true)' class="cursor-pointer text-slate-400 hover:text-indigo-600 text-[11px]">＋ 記錄聯繫...</div>`;
 
               const ownerOpts = OPERATORS.includes(r.owner) ? OPERATORS : [...OPERATORS, r.owner].filter(Boolean);
+              const sourceOpts = (!r.channel || SOURCES.includes(r.channel)) ? SOURCES : [r.channel, ...SOURCES];
+              const stMeta = STATUS_GROUPS.find(g => g.key === (r.status || '新詢價/評估中')) || STATUS_GROUPS[0];
+              const priStyle = r.priority === '特急' ? 'bg-rose-100 text-rose-700 font-bold' : (r.priority === '急件' ? 'bg-amber-100 text-amber-700 font-bold' : 'bg-slate-100 text-slate-600');
 
               return `
                 <tr class="hover:bg-indigo-50/40 transition text-xs border-b border-slate-100 ${isChecked ? 'bg-indigo-50/60' : ''}">
                   <td class="py-2 px-2.5 text-center">
                     <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectRow('${r.id}', this.checked)" class="rounded text-indigo-600 cursor-pointer" />
                   </td>
-                  <td class="py-2 px-2 min-w-[230px]">
+                  <td class="py-2 px-2 min-w-[220px]">
                     <div class="flex items-center justify-between gap-1.5">
-                      <div class="flex items-center flex-1 min-w-0">
-                        ${priorityTag}
-                        <input type="text" ${disabledAttr} value="${escapeHtml(r.summary)}" data-orig="${escapeHtml(r.summary)}"
-                          placeholder="(未填項目摘要)"
-                          onkeydown="handleCellKey(event, this)"
-                          onchange="inlineUpdateField('${r.id}', 'summary', this.value.trim(), this)"
-                          class="sheet-input w-full font-semibold text-slate-800 text-xs" />
-                      </div>
+                      <input type="text" ${disabledAttr} value="${escapeHtml(r.summary)}" data-orig="${escapeHtml(r.summary)}"
+                        placeholder="(未填項目摘要)"
+                        onkeydown="handleCellKey(event, this)"
+                        onchange="inlineUpdateField('${r.id}', 'summary', this.value.trim(), this)"
+                        class="sheet-input flex-1 font-semibold text-slate-800 text-xs" />
                       <button onclick='openDrawer(${safeJson}, true)' title="開啟明細抽屜並輸入溝通紀錄" class="flex-shrink-0 inline-flex items-center justify-center px-2 h-6 rounded-full text-[11px] font-bold transition ${hasLogs ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-indigo-100 hover:text-indigo-700'}">
                         ${hasLogs ? `💬 ${logs.length}` : '💬+'}
                       </button>
                     </div>
                   </td>
-                  <td class="py-2 px-2 min-w-[120px]">
+                  <td class="py-2 px-2 min-w-[115px]">
                     <input type="text" ${disabledAttr} value="${escapeHtml(r.customer_name)}" data-orig="${escapeHtml(r.customer_name)}"
                       placeholder="客戶名稱"
                       onkeydown="handleCellKey(event, this)"
                       onchange="inlineUpdateField('${r.id}', 'customer_name', this.value.trim(), this)"
                       class="sheet-input w-full font-semibold text-slate-800 text-xs" />
                   </td>
+                  ${visibleCols.col_status ? `<td class="py-2 px-2 whitespace-nowrap">
+                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'status', this.value)" style="background:${stMeta.pillBg};color:${stMeta.pillText}" class="px-2 py-1 rounded text-[11px] font-semibold border-0 cursor-pointer focus:outline-none">
+                      ${STATUS_GROUPS.map(g => `<option value="${g.key}" ${(r.status || '新詢價/評估中') === g.key ? 'selected' : ''}>${g.key}</option>`).join('')}
+                    </select>
+                  </td>` : ''}
+                  ${visibleCols.col_priority ? `<td class="py-2 px-2 whitespace-nowrap">
+                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'priority', this.value)" class="px-2 py-1 rounded text-[11px] border-0 cursor-pointer focus:outline-none ${priStyle}">
+                      <option value="一般" ${(r.priority || '一般') === '一般' ? 'selected' : ''}>一般</option>
+                      <option value="急件" ${r.priority === '急件' ? 'selected' : ''}>⚡ 急件</option>
+                      <option value="特急" ${r.priority === '特急' ? 'selected' : ''}>🔥 特急</option>
+                    </select>
+                  </td>` : ''}
                   ${visibleCols.col_quote_no ? `<td class="py-2 px-2 whitespace-nowrap">
                     <input type="text" ${disabledAttr} value="${escapeHtml(r.quote_no)}" data-orig="${escapeHtml(r.quote_no)}"
                       placeholder="待編單號"
@@ -1168,7 +1208,7 @@
                   </td>` : ''}
                   ${visibleCols.col_channel ? `<td class="py-2 px-2 whitespace-nowrap">
                     <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'channel', this.value)" class="sheet-input text-[11px] font-medium text-indigo-700 bg-indigo-50/70">
-                      ${PRODUCT_CATEGORIES.map(c => `<option value="${c}" ${r.channel === c ? 'selected' : ''}>${c}</option>`).join('')}
+                      ${sourceOpts.map(c => `<option value="${escapeHtml(c)}" ${r.channel === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
                     </select>
                   </td>` : ''}
                   ${visibleCols.col_quote_category ? `<td class="py-2 px-2 whitespace-nowrap">${getQuoteCatBadgeHtml(r.quote_category, r.id, editable)}</td>` : ''}
@@ -1217,6 +1257,27 @@
                 </tr>`;
             }).join('');
 
+        // 群組底部：試算表式直接輸入新增列
+        const quickAddRow = !isViewer() ? `
+          <tr class="bg-slate-50/60 border-t border-slate-200/70 text-xs">
+            <td class="py-2 px-2.5 text-center text-indigo-500 font-bold">＋</td>
+            <td class="py-1.5 px-2">
+              <input type="text" id="qa_summary_${grpIdx}"
+                placeholder="＋ 直接輸入詢價項目，按 Enter 立刻新增..."
+                onkeydown="handleQuickAddKey(event, '${grp.key}', ${grpIdx})"
+                class="w-full px-2.5 py-1.5 bg-white border border-slate-200 focus:border-indigo-500 rounded text-xs focus:outline-none" />
+            </td>
+            <td class="py-1.5 px-2">
+              <input type="text" id="qa_customer_${grpIdx}"
+                placeholder="客戶名稱 (選填)"
+                onkeydown="handleQuickAddKey(event, '${grp.key}', ${grpIdx})"
+                class="w-full px-2 py-1.5 bg-white border border-slate-200 focus:border-indigo-500 rounded text-xs focus:outline-none" />
+            </td>
+            <td colspan="14" class="py-1.5 px-2 text-slate-400 text-[11px]">
+              <button onclick="quickAddQuote('${grp.key}', ${grpIdx})" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded transition">Enter 快速建立於「${grp.key}」</button>
+            </td>
+          </tr>` : '';
+
         return `
           <section class="bg-white rounded-xl border border-slate-200 monday-shadow overflow-hidden border-l-4" style="border-left-color: ${grp.color}">
             <div class="px-4 py-2.5 ${grp.bg} border-b border-slate-200/70 flex items-center justify-between">
@@ -1233,6 +1294,8 @@
                     <th class="py-2 px-2.5 w-8 text-center">選取</th>
                     <th class="py-2 px-2">項目（點格子直接輸入 / 對話泡泡）</th>
                     <th class="py-2 px-2">客戶名稱</th>
+                    ${visibleCols.col_status ? `<th class="py-2 px-2">狀態</th>` : ''}
+                    ${visibleCols.col_priority ? `<th class="py-2 px-2">急件</th>` : ''}
                     ${visibleCols.col_quote_no ? `<th class="py-2 px-2">報價單號</th>` : ''}
                     ${visibleCols.col_channel ? `<th class="py-2 px-2">來源</th>` : ''}
                     ${visibleCols.col_quote_category ? `<th class="py-2 px-2">報價類別</th>` : ''}
@@ -1249,11 +1312,7 @@
                 </thead>
                 <tbody>
                   ${rowsHtml}
-                  ${!isViewer() ? `<tr onclick="openQuoteModal('${grp.key}')" class="cursor-pointer bg-slate-50/40 hover:bg-indigo-50/70 text-slate-500 hover:text-indigo-600 transition text-xs">
-                    <td colspan="15" class="py-2 px-4 font-medium">
-                      <span class="inline-flex items-center gap-1.5"><span>＋</span><span>新增詢價項目（直接建立於「${grp.key}」）</span></span>
-                    </td>
-                  </tr>` : ''}
+                  ${quickAddRow}
                 </tbody>
               </table>
             </div>
@@ -1275,12 +1334,12 @@
 
       const funnelSvg = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/></svg>`;
 
+      // 第一排：4 位報價人員 詢價未報價筆數（已移除 ASHIN）
       const dashOwners = [
-        { owner: '劉義春', title: '通產_春 詢價未報價' },
-        { owner: '鍾政興', title: '通產_ASHIN 詢價未報價' },
-        { owner: 'Eason',  title: '通產_EASON 詢價未報價' },
-        { owner: '余佳臻', title: '通產_余佳臻 詢價未報價' },
-        { owner: 'Tina',   title: '通產_TINA 詢價未報價' }
+        { owner: '劉義春', title: '通產_劉義春 詢價未報價筆數' },
+        { owner: 'Eason',  title: '通產_EASON 詢價未報價筆數' },
+        { owner: '余佳臻', title: '通產_余佳臻 詢價未報價筆數' },
+        { owner: 'Tina',   title: '通產_TINA 詢價未報價筆數' }
       ];
 
       document.getElementById('dashRow1Cards').innerHTML = dashOwners.map(o => {
@@ -1463,7 +1522,13 @@
       document.getElementById('modalTitle').textContent = '編輯詢價案件';
       document.getElementById('editId').value = item.id;
       document.getElementById('f_quote_no').value = item.quote_no || '';
-      document.getElementById('f_channel').value = PRODUCT_CATEGORIES.includes(item.channel) ? item.channel : PRODUCT_CATEGORIES[0];
+      const fCh = document.getElementById('f_channel');
+      if (item.channel && !SOURCES.includes(item.channel)) {
+        fCh.innerHTML = `<option value="${escapeHtml(item.channel)}">${escapeHtml(item.channel)}</option>` + SOURCES.map(c => `<option value="${c}">${c}</option>`).join('');
+      } else {
+        fCh.innerHTML = SOURCES.map(c => `<option value="${c}">${c}</option>`).join('');
+      }
+      fCh.value = item.channel || SOURCES[0];
       document.getElementById('f_quote_category').value = item.quote_category || '';
       document.getElementById('f_priority').value = item.priority || '一般';
       document.getElementById('f_status').value = item.status || '新詢價/評估中';
