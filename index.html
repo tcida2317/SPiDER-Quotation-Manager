@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>通產工業｜詢報價管理系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
@@ -13,7 +13,6 @@
     .monday-shadow { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-    .drag-over { border: 2px dashed #4f46e5 !important; background-color: #eef2ff !important; }
   </style>
 </head>
 <body class="text-slate-800 h-screen flex overflow-hidden">
@@ -24,143 +23,104 @@
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">S</div>
         <div>
-          <h1 class="font-bold text-sm tracking-wide text-white">通產工業｜詢報價管理系統</h1>
-          <div id="dbStatusBadge" class="text-[11px] text-amber-400 mt-0.5 flex items-center gap-1">
+          <div class="font-bold text-sm tracking-wide leading-snug">通產工業｜詢報價管理系統</div>
+          <div id="dbStatusBadge" class="text-[11px] text-amber-300 mt-0.5 flex items-center gap-1">
             <span>🟡 連線檢查中...</span>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="px-3 py-4 flex-1 overflow-y-auto space-y-1">
-      <div class="text-[11px] font-semibold text-slate-400 px-3 mb-2 tracking-wider">核心工作台</div>
-      <button onclick="switchTab('board')" id="nav-board" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium transition">
+    <nav class="p-3 flex-1 space-y-1 text-sm">
+      <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">核心工作台</div>
+      <button onclick="switchTab('board')" id="nav-board" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-indigo-600 text-white font-medium transition">
         <span>📋</span><span>詢報價主看板</span>
       </button>
-      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 text-sm font-medium transition">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">
         <span>📊</span><span>戰情儀表板</span>
       </button>
-      <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 text-sm font-medium transition">
+      <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">
         <span>🏢</span><span>客戶年度戰績</span>
       </button>
-    </div>
+    </nav>
 
-    <div class="p-3 border-t border-slate-700/80 text-[11px] text-slate-400">
-      <div>SPiDER 押出模頭・格智・一申</div>
-      <div class="mt-0.5 text-slate-500">Zero-Token 雲端架構 v1.2</div>
+    <div class="p-3 border-t border-slate-700/80 text-xs text-slate-400">
+      <div>SPiDER 雲端即時同步版</div>
     </div>
   </aside>
 
   <!-- 右側主內容區 -->
   <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-    <!-- 頂部導航列 -->
+    <!-- 頂部工具列 -->
     <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between flex-shrink-0">
-      <div class="text-xs text-slate-500 flex items-center gap-1.5">
-        <span>通產工業</span>
-        <span>/</span>
-        <span class="font-medium text-slate-700">客戶詢價追蹤（雲端即時同步版）</span>
+      <div class="text-xs text-slate-500">
+        通產工業 / <span id="breadcrumbTitle" class="text-slate-800 font-medium">客戶詢價追蹤 (雲端即時同步版)</span>
       </div>
       <div class="flex items-center gap-2.5">
-        <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition flex items-center gap-1.5">
+        <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition flex items-center gap-1.5">
           <span>🔄</span><span>重新整理雲端資料</span>
         </button>
-        <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition flex items-center gap-1.5">
+        <button onclick="openConfigModal()" class="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition flex items-center gap-1.5">
           <span>⚙️</span><span>系統設定</span>
         </button>
       </div>
     </header>
 
-    <!-- 分頁 1：詢報價主看板 -->
-    <main id="view-board" class="flex-1 flex flex-col overflow-hidden">
-      <!-- 工具列 -->
-      <div class="bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+    <!-- 視圖 1：詢報價主看板 -->
+    <main id="view-board" class="flex-1 overflow-y-auto p-6 custom-scrollbar space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <h2 class="text-lg font-bold text-slate-800">客戶詢價追蹤</h2>
-          <button onclick="openQuoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-1">
-            <span>＋</span><span>新增詢價</span>
+          <h1 class="text-xl font-bold text-slate-800">客戶詢價追蹤</h1>
+          <button onclick="openQuoteModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition">
+            ＋ 新增詢價
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- 來源快篩 -->
-          <div id="deptFilterGroup" class="flex items-center bg-slate-100 p-1 rounded-lg text-xs">
-            <button onclick="setDeptFilter('ALL')" data-dept="ALL" class="dept-chip px-2.5 py-1 rounded-md bg-white text-indigo-700 font-semibold shadow-sm">全部來源</button>
-            <button onclick="setDeptFilter('通產-國內')" data-dept="通產-國內" class="dept-chip px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">通產-國內</button>
-            <button onclick="setDeptFilter('通產-國外')" data-dept="通產-國外" class="dept-chip px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">通產-國外</button>
-            <button onclick="setDeptFilter('一申全球')" data-dept="一申全球" class="dept-chip px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">一申全球</button>
-            <button onclick="setDeptFilter('格智工業')" data-dept="格智工業" class="dept-chip px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">格智工業</button>
+          <div id="channelFilters" class="bg-white p-1 rounded-lg border border-slate-200 flex text-xs">
+            <button onclick="setChannelFilter('ALL')" data-ch="ALL" class="ch-btn px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-semibold">全部來源</button>
+            <button onclick="setChannelFilter('通產-國內')" data-ch="通產-國內" class="ch-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-50">通產-國內</button>
+            <button onclick="setChannelFilter('通產-國外')" data-ch="通產-國外" class="ch-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-50">通產-國外</button>
+            <button onclick="setChannelFilter('一申全球')" data-ch="一申全球" class="ch-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-50">一申全球</button>
+            <button onclick="setChannelFilter('格智工業')" data-ch="格智工業" class="ch-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-50">格智工業</button>
           </div>
-
-          <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 摘要..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-52 focus:outline-none focus:border-indigo-500" />
-
-          <button onclick="exportToExcel()" class="px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition flex items-center gap-1">
+          <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 摘要..." class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg w-52 focus:outline-none focus:border-indigo-500" />
+          <button onclick="exportToExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition flex items-center gap-1">
             <span>📥</span><span>匯出 Excel</span>
           </button>
         </div>
       </div>
 
-      <!-- 看板群組列表 -->
-      <div id="boardContainer" class="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-        <!-- 由 JS 動態渲染四個狀態群組 -->
+      <!-- 動態群組表格容器 -->
+      <div id="boardGroupsContainer" class="space-y-6"></div>
+    </main>
+
+    <!-- 視圖 2：戰情儀表板 -->
+    <main id="view-dashboard" class="hidden flex-1 overflow-y-auto p-6 custom-scrollbar space-y-6">
+      <h1 class="text-xl font-bold text-slate-800">詢報價即時戰情統計</h1>
+      <div id="kpiCards" class="grid grid-cols-1 md:grid-cols-4 gap-4"></div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 monday-shadow">
+        <h2 class="text-sm font-bold text-slate-700 mb-4">各事業體來源報價金額分布</h2>
+        <div id="channelStatsList" class="space-y-3"></div>
       </div>
     </main>
 
-    <!-- 分頁 2：戰情儀表板 -->
-    <main id="view-dashboard" class="hidden flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-800">戰情儀表板・報價轉化與交期監控</h2>
-        <span class="text-xs text-slate-500">資料來源：Supabase 雲端即時統計</span>
-      </div>
-
-      <!-- KPI 卡片 -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="kpiGrid">
-        <!-- JS 渲染 -->
-      </div>
-
-      <!-- 異常與逾期追蹤清單 -->
-      <div class="bg-white rounded-xl border border-slate-200 monday-shadow p-5">
-        <h3 class="text-sm font-bold text-rose-700 mb-3 flex items-center gap-1.5">
-          <span>🚨</span><span>逾期未追蹤 / 急件待處理清單</span>
-        </h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
-              <tr>
-                <th class="py-2.5 px-3">詢報價單號</th>
-                <th class="py-2.5 px-3">客戶名稱</th>
-                <th class="py-2.5 px-3">案件摘要</th>
-                <th class="py-2.5 px-3">負責業務</th>
-                <th class="py-2.5 px-3">目前狀態</th>
-                <th class="py-2.5 px-3">下次追蹤日</th>
-              </tr>
-            </thead>
-            <tbody id="overdueTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </main>
-
-    <!-- 分頁 3：客戶年度戰績 -->
-    <main id="view-customers" class="hidden flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-800">客戶年度戰績總覽</h2>
-        <button onclick="openCustomerModal()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">＋ 新增客戶主檔</button>
-      </div>
-
+    <!-- 視圖 3：客戶年度戰績 -->
+    <main id="view-customers" class="hidden flex-1 overflow-y-auto p-6 custom-scrollbar space-y-6">
+      <h1 class="text-xl font-bold text-slate-800">客戶年度累計詢報價戰績</h1>
       <div class="bg-white rounded-xl border border-slate-200 monday-shadow overflow-hidden">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
             <tr>
-              <th class="py-3 px-4">客戶名稱</th>
-              <th class="py-3 px-4">網域 / 聯絡窗口</th>
-              <th class="py-3 px-4">累計詢價數</th>
-              <th class="py-3 px-4">已成交數</th>
-              <th class="py-3 px-4">成交轉化率</th>
-              <th class="py-3 px-4">累計報價金額</th>
-              <th class="py-3 px-4">已成交金額</th>
+              <th class="py-3 px-4 font-semibold">客戶名稱</th>
+              <th class="py-3 px-4 font-semibold">累計案件數</th>
+              <th class="py-3 px-4 font-semibold">已成交數</th>
+              <th class="py-3 px-4 font-semibold">成交率</th>
+              <th class="py-3 px-4 font-semibold text-right">累計報價總額 (NTD)</th>
+              <th class="py-3 px-4 font-semibold text-right">已成交金額 (NTD)</th>
             </tr>
           </thead>
-          <tbody id="customerStatsBody" class="divide-y divide-slate-100"></tbody>
+          <tbody id="customerTableBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
     </main>
@@ -168,104 +128,410 @@
 
   <!-- Modal 1：新增 / 編輯詢報價案件 -->
   <div id="quoteModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-        <h3 id="quoteModalTitle" class="font-bold text-base text-slate-800">新增詢報價案件</h3>
-        <button onclick="closeQuoteModal()" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-sm text-slate-800">新增客戶詢價案件</h3>
+        <button onclick="closeQuoteModal()" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
       </div>
-
-      <form id="quoteForm" onsubmit="saveQuote(event)" class="p-6 overflow-y-auto space-y-4 text-xs custom-scrollbar">
-        <input type="hidden" id="q_id" />
-
-        <div class="grid grid-cols-2 gap-4">
+      <form id="quoteForm" onsubmit="saveQuote(event)" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">詢報價單號（選填，留空自動編號）</label>
-            <input type="text" id="q_quote_no" placeholder="例：CQ-20261214-01" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+            <label class="block font-medium text-slate-700 mb-1">報價單號 *</label>
+            <input type="text" id="f_quote_no" required placeholder="例：Q2612-001" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">客戶名稱 *</label>
-            <input type="text" id="q_customer_name" required list="customerDatalist" placeholder="輸入或選擇客戶" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-            <datalist id="customerDatalist"></datalist>
+            <label class="block font-medium text-slate-700 mb-1">事業體來源 *</label>
+            <select id="f_channel" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+              <option value="通產-國內">通產-國內</option>
+              <option value="通產-國外">通產-國外</option>
+              <option value="一申全球">一申全球</option>
+              <option value="格智工業">格智工業</option>
+            </select>
           </div>
         </div>
-
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">客戶公司名稱 *</label>
+            <input type="text" id="f_customer" required placeholder="輸入客戶名稱" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">負責業務 *</label>
+            <input type="text" id="f_owner" required placeholder="例：Tina / Eason" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+        </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">項目（總詢價摘要 / 模頭規格 / 數量）*</label>
-          <input type="text" id="q_project_name" required placeholder="例：單層吹膜模頭 D120 + 鎢鋼模口 2 組" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          <label class="block font-medium text-slate-700 mb-1">品項與規格摘要 *</label>
+          <input type="text" id="f_summary" required placeholder="例：雙層共擠押出模頭 / 鎢鋼模仁" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
         </div>
-
-        <div class="grid grid-cols-3 gap-4">
+        <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">詢價狀態</label>
-            <select id="q_status" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
-              <option value="詢價中/未報價">詢價中/未報價</option>
-              <option value="待主管簽核">待主管簽核</option>
-              <option value="已核准待寄出">已核准待寄出</option>
-              <option value="已報價追蹤中">已報價追蹤中</option>
-              <option value="已成交結案">已成交結案</option>
-              <option value="未成交/流失">未成交/流失</option>
+            <label class="block font-medium text-slate-700 mb-1">目前狀態</label>
+            <select id="f_status" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+              <option value="新詢價/評估中">新詢價/評估中</option>
+              <option value="已報價/追蹤中">已報價/追蹤中</option>
+              <option value="已成交/轉訂單">已成交/轉訂單</option>
+              <option value="未成交/結案">未成交/結案</option>
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">緊急度</label>
-            <select id="q_urgency" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
-              <option value="一般">一般</option>
-              <option value="急件">🔥 急件</option>
-              <option value="特急">🚨 特急</option>
-            </select>
+            <label class="block font-medium text-slate-700 mb-1">預估/報價金額</label>
+            <input type="number" id="f_amount" value="0" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">負責業務</label>
-            <select id="q_owner" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
+            <label class="block font-medium text-slate-700 mb-1">預計回覆/交期</label>
+            <input type="date" id="f_due_date" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
           </div>
         </div>
-
-        <div class="grid grid-cols-3 gap-4">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">來源 / 事業部</label>
-            <select id="q_department" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">報價類別</label>
-            <select id="q_category" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">報價金額（NTD/USD）</label>
-            <input type="number" id="q_amount" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">追蹤備註</label>
+          <textarea id="f_notes" rows="2" placeholder="記錄客戶需求細節或議價狀況..." class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
         </div>
-
-        <div class="grid grid-cols-3 gap-4">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">預估交期</label>
-            <input type="text" id="q_lead_time" placeholder="例：收到訂金後 25 工作天" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">報價期限（有效期）</label>
-            <input type="date" id="q_valid_until" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">下次追蹤日</label>
-            <input type="date" id="q_follow_up_date" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeQuoteModal()" class="px-4 py-2 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">取消</button>
+          <button type="submit" class="px-4 py-2 text-white bg-indigo-600 hover:bg-indigo-700 font-medium rounded-lg">儲存至雲端</button>
         </div>
+      </form>
+    </div>
+  </div>
 
-        <!-- 報價單 / 圖面附檔上傳 -->
-        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-          <label class="block font-semibold text-slate-700 mb-1.5">報價單 / 客戶圖面附檔（支援 PDF / JPG / Excel）</label>
-          <div class="flex items-center gap-3">
-            <input type="file" id="q_file_input" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
-            <span id="q_current_file" class="text-xs text-indigo-600 truncate"></span>
-          </div>
+  <!-- Modal 2：Supabase 連線設定 -->
+  <div id="configModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-800">Supabase 雲端資料庫連線設定</h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <p class="text-slate-500">請輸入你的 Supabase Project URL 與 Anon Public Key（設定會自動儲存在瀏覽器中）：</p>
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">Supabase Project URL</label>
+          <input type="text" id="cfg_url" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
         </div>
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">Supabase Anon Key</label>
+          <input type="text" id="cfg_key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button onclick="closeConfigModal()" class="px-4 py-2 text-slate-600 bg-slate-100 rounded-lg">關閉</button>
+          <button onclick="saveConfig()" class="px-4 py-2 text-white bg-indigo-600 hover:bg-indigo-700 font-medium rounded-lg">儲存並重新連線</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-        <!-- 最新溝通紀錄區（編輯模式顯示） -->
-        <div id="commLogSection" class="hidden border-t border-slate-200 pt-4 space-y-2.5">
-          <div class="font-bold text-slate-800 flex items-center justify-between">
-            <span>💬 溝通追蹤日誌（客戶議價 / 技術確認紀錄）</span>
+  <script>
+    // 預設 Supabase 設定（可透過右上角「系統設定」隨時修改）
+    const DEFAULT_SUPABASE_URL = localStorage.getItem('spider_sb_url') || 'https://YOUR_PROJECT_ID.supabase.co';
+    const DEFAULT_SUPABASE_KEY = localStorage.getItem('spider_sb_key') || 'YOUR_ANON_KEY';
+
+    let supabaseClient = null;
+    let allQuotes = [];
+    let currentChannel = 'ALL';
+
+    const STATUS_GROUPS = [
+      { key: '新詢價/評估中', color: '#f59e0b', bg: 'bg-amber-50', border: 'border-amber-400' },
+      { key: '已報價/追蹤中', color: '#3b82f6', bg: 'bg-blue-50', border: 'border-blue-400' },
+      { key: '已成交/轉訂單', color: '#10b981', bg: 'bg-emerald-50', border: 'border-emerald-400' },
+      { key: '未成交/結案', color: '#64748b', bg: 'bg-slate-100', border: 'border-slate-400' }
+    ];
+
+    function initSupabase() {
+      const badge = document.getElementById('dbStatusBadge');
+      if (!window.supabase) {
+        badge.innerHTML = '<span class="text-rose-400">🔴 SDK 載入失敗</span>';
+        return false;
+      }
+      const url = localStorage.getItem('spider_sb_url') || DEFAULT_SUPABASE_URL;
+      const key = localStorage.getItem('spider_sb_key') || DEFAULT_SUPABASE_KEY;
+      if (!url || url.includes('YOUR_PROJECT_ID') || !key || key.includes('YOUR_ANON_KEY')) {
+        badge.innerHTML = '<span class="text-amber-300">🟡 請點右上角「系統設定」填入金鑰</span>';
+        renderBoard();
+        return false;
+      }
+      supabaseClient = window.supabase.createClient(url, key);
+      return true;
+    }
+
+    async function loadAllData() {
+      const badge = document.getElementById('dbStatusBadge');
+      if (!supabaseClient && !initSupabase()) return;
+      badge.innerHTML = '<span class="text-amber-300">🟡 同步資料中...</span>';
+      try {
+        const { data, error } = await supabaseClient
+          .from('quotations')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        allQuotes = data || [];
+        badge.innerHTML = '<span class="text-emerald-400">🟢 雲端資料庫已連線</span>';
+        renderBoard();
+        renderDashboard();
+        renderCustomers();
+      } catch (err) {
+        console.error('Supabase 連線異常:', err);
+        badge.innerHTML = `<span class="text-rose-400">🔴 連線失敗：${err.message || '請檢查金鑰或權限'}</span>`;
+        renderBoard();
+      }
+    }
+
+    function setChannelFilter(ch) {
+      currentChannel = ch;
+      document.querySelectorAll('.ch-btn').forEach(btn => {
+        if (btn.dataset.ch === ch) {
+          btn.className = 'ch-btn px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-semibold';
+        } else {
+          btn.className = 'ch-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-50';
+        }
+      });
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const container = document.getElementById('boardGroupsContainer');
+      const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+      const filtered = allQuotes.filter(q => {
+        const matchCh = currentChannel === 'ALL' || q.channel === currentChannel;
+        const matchKw = !keyword ||
+          (q.quote_no || '').toLowerCase().includes(keyword) ||
+          (q.customer_name || '').toLowerCase().includes(keyword) ||
+          (q.owner || '').toLowerCase().includes(keyword) ||
+          (q.summary || '').toLowerCase().includes(keyword);
+        return matchCh && matchKw;
+      });
+
+      container.innerHTML = STATUS_GROUPS.map(grp => {
+        const rows = filtered.filter(q => (q.status || '新詢價/評估中') === grp.key);
+        const sumAmt = rows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+        const rowsHtml = rows.length === 0
+          ? `<tr><td colspan="8" class="py-4 px-4 text-center text-slate-400 text-xs">目前此狀態尚無案件</td></tr>`
+          : rows.map(r => `
+              <tr class="hover:bg-slate-50/80 transition text-xs border-b border-slate-100 last:border-0">
+                <td class="py-2.5 px-4 font-mono font-semibold text-indigo-600">${r.quote_no || '-'}</td>
+                <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">${r.channel || '通產-國內'}</span></td>
+                <td class="py-2.5 px-4 font-medium text-slate-800">${r.customer_name || '-'}</td>
+                <td class="py-2.5 px-4 text-slate-600 max-w-xs truncate" title="${r.summary || ''}">${r.summary || '-'}</td>
+                <td class="py-2.5 px-4 text-slate-700">${r.owner || '-'}</td>
+                <td class="py-2.5 px-4 text-right font-mono font-medium">NT$ ${(Number(r.amount) || 0).toLocaleString()}</td>
+                <td class="py-2.5 px-4 text-slate-500">${r.due_date || '-'}</td>
+                <td class="py-2.5 px-4 text-right space-x-1">
+                  <button onclick='editQuote(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="px-2 py-1 text-indigo-600 hover:bg-indigo-50 rounded">編輯</button>
+                  <button onclick="deleteQuote('${r.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded">刪除</button>
+                </td>
+              </tr>
+            `).join('');
+
+        return `
+          <section class="bg-white rounded-xl border border-slate-200 monday-shadow overflow-hidden border-l-4" style="border-left-color: ${grp.color}">
+            <div class="px-4 py-2.5 ${grp.bg} border-b border-slate-200/70 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm" style="color: ${grp.color}">${grp.key}</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold bg-white rounded-full text-slate-600 shadow-sm">${rows.length} 件</span>
+              </div>
+              <div class="text-xs font-semibold text-slate-600">小計：NT$ ${sumAmt.toLocaleString()}</div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50/70 text-[11px] text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2 px-4">報價單號</th>
+                    <th class="py-2 px-4">來源事業體</th>
+                    <th class="py-2 px-4">客戶名稱</th>
+                    <th class="py-2 px-4">品項規格摘要</th>
+                    <th class="py-2 px-4">負責業務</th>
+                    <th class="py-2 px-4 text-right">報價金額</th>
+                    <th class="py-2 px-4">預計回覆</th>
+                    <th class="py-2 px-4 text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    function renderDashboard() {
+      const total = allQuotes.length;
+      const won = allQuotes.filter(q => q.status === '已成交/轉訂單');
+      const totalAmt = allQuotes.reduce((s, q) => s + (Number(q.amount) || 0), 0);
+      const wonAmt = won.reduce((s, q) => s + (Number(q.amount) || 0), 0);
+      const rate = total ? ((won.length / total) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiCards').innerHTML = `
+        <div class="bg-white p-4 rounded-xl border border-slate-200 monday-shadow">
+          <div class="text-xs text-slate-500">總詢報價案件數</div>
+          <div class="text-2xl font-bold text-slate-800 mt-1">${total} <span class="text-xs font-normal text-slate-400">件</span></div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 monday-shadow">
+          <div class="text-xs text-slate-500">累計報價總金額</div>
+          <div class="text-2xl font-bold text-indigo-600 mt-1">NT$ ${totalAmt.toLocaleString()}</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 monday-shadow">
+          <div class="text-xs text-slate-500">已成交轉訂單金額</div>
+          <div class="text-2xl font-bold text-emerald-600 mt-1">NT$ ${wonAmt.toLocaleString()}</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 monday-shadow">
+          <div class="text-xs text-slate-500">整體案件成交率</div>
+          <div class="text-2xl font-bold text-amber-600 mt-1">${rate}%</div>
+        </div>
+      `;
+
+      const channels = ['通產-國內', '通產-國外', '一申全球', '格智工業'];
+      document.getElementById('channelStatsList').innerHTML = channels.map(ch => {
+        const list = allQuotes.filter(q => q.channel === ch);
+        const amt = list.reduce((s, q) => s + (Number(q.amount) || 0), 0);
+        const pct = totalAmt ? Math.round((amt / totalAmt) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700">${ch}（${list.length} 件）</span>
+              <span class="font-mono text-slate-600">NT$ ${amt.toLocaleString()} (${pct}%)</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div class="bg-indigo-600 h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
           </div>
-          <div class="flex gap-2">
-            <input type="text" id="newCommInput" placeholder="輸入最新聯繫重點（例：客戶確認模口材質改用碳化鎢，週五前回覆）..." class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5" />
-            <button type="button" onclick="addCommLog()" class="px-3 py-1.5 bg-slate-800 text-white rounded-lg font-medium hover:bg-slate-900">新增紀錄</button>
-          </div>
-          <div
+        `;
+      }).join('');
+    }
+
+    function renderCustomers() {
+      const map = {};
+      allQuotes.forEach(q => {
+        const name = q.customer_name || '未命名客戶';
+        if (!map[name]) map[name] = { count: 0, won: 0, totalAmt: 0, wonAmt: 0 };
+        map[name].count += 1;
+        map[name].totalAmt += Number(q.amount) || 0;
+        if (q.status === '已成交/轉訂單') {
+          map[name].won += 1;
+          map[name].wonAmt += Number(q.amount) || 0;
+        }
+      });
+      const rows = Object.entries(map).sort((a, b) => b[1].totalAmt - a[1].totalAmt);
+      document.getElementById('customerTableBody').innerHTML = rows.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">尚無客戶資料</td></tr>`
+        : rows.map(([name, st]) => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-semibold text-slate-800">${name}</td>
+              <td class="py-3 px-4">${st.count}</td>
+              <td class="py-3 px-4 text-emerald-600 font-medium">${st.won}</td>
+              <td class="py-3 px-4">${st.count ? Math.round((st.won / st.count) * 100) : 0}%</td>
+              <td class="py-3 px-4 text-right font-mono">NT$ ${st.totalAmt.toLocaleString()}</td>
+              <td class="py-3 px-4 text-right font-mono text-emerald-600 font-semibold">NT$ ${st.wonAmt.toLocaleString()}</td>
+            </tr>
+          `).join('');
+    }
+
+    function switchTab(tab) {
+      ['board', 'dashboard', 'customers'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        btn.className = t === tab
+          ? 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-indigo-600 text-white font-medium transition'
+          : 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition';
+      });
+      const titles = { board: '客戶詢價追蹤 (雲端即時同步版)', dashboard: '戰情儀表板', customers: '客戶年度戰績' };
+      document.getElementById('breadcrumbTitle').textContent = titles[tab];
+    }
+
+    function openQuoteModal() {
+      document.getElementById('modalTitle').textContent = '新增客戶詢價案件';
+      document.getElementById('quoteForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('quoteModal').classList.remove('hidden');
+    }
+
+    function editQuote(item) {
+      document.getElementById('modalTitle').textContent = '編輯詢價案件';
+      document.getElementById('editId').value = item.id;
+      document.getElementById('f_quote_no').value = item.quote_no || '';
+      document.getElementById('f_channel').value = item.channel || '通產-國內';
+      document.getElementById('f_customer').value = item.customer_name || '';
+      document.getElementById('f_owner').value = item.owner || '';
+      document.getElementById('f_summary').value = item.summary || '';
+      document.getElementById('f_status').value = item.status || '新詢價/評估中';
+      document.getElementById('f_amount').value = item.amount || 0;
+      document.getElementById('f_due_date').value = item.due_date || '';
+      document.getElementById('f_notes').value = item.notes || '';
+      document.getElementById('quoteModal').classList.remove('hidden');
+    }
+
+    function closeQuoteModal() {
+      document.getElementById('quoteModal').classList.add('hidden');
+    }
+
+    async function saveQuote(e) {
+      e.preventDefault();
+      if (!supabaseClient) return alert('請先點右上角「系統設定」填入 Supabase 連線資訊！');
+      const id = document.getElementById('editId').value;
+      const payload = {
+        quote_no: document.getElementById('f_quote_no').value.trim(),
+        channel: document.getElementById('f_channel').value,
+        customer_name: document.getElementById('f_customer').value.trim(),
+        owner: document.getElementById('f_owner').value.trim(),
+        summary: document.getElementById('f_summary').value.trim(),
+        status: document.getElementById('f_status').value,
+        amount: Number(document.getElementById('f_amount').value) || 0,
+        due_date: document.getElementById('f_due_date').value || null,
+        notes: document.getElementById('f_notes').value.trim()
+      };
+      try {
+        const res = id
+          ? await supabaseClient.from('quotations').update(payload).eq('id', id)
+          : await supabaseClient.from('quotations').insert([payload]);
+        if (res.error) throw res.error;
+        closeQuoteModal();
+        await loadAllData();
+      } catch (err) {
+        alert('儲存失敗：' + err.message);
+      }
+    }
+
+    async function deleteQuote(id) {
+      if (!confirm('確定要刪除這筆詢報價紀錄嗎？')) return;
+      const { error } = await supabaseClient.from('quotations').delete().eq('id', id);
+      if (error) return alert('刪除失敗：' + error.message);
+      await loadAllData();
+    }
+
+    function exportToExcel() {
+      if (!allQuotes.length) return alert('目前沒有可匯出的資料');
+      const ws = XLSX.utils.json_to_sheet(allQuotes);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '詢報價清單');
+      XLSX.writeFile(wb, `通產工業_詢報價追蹤_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function openConfigModal() {
+      document.getElementById('cfg_url').value = localStorage.getItem('spider_sb_url') || '';
+      document.getElementById('cfg_key').value = localStorage.getItem('spider_sb_key') || '';
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    function saveConfig() {
+      const url = document.getElementById('cfg_url').value.trim();
+      const key = document.getElementById('cfg_key').value.trim();
+      if (!url || !key) return alert('請完整填寫 URL 與 Anon Key');
+      localStorage.setItem('spider_sb_url', url);
+      localStorage.setItem('spider_sb_key', key);
+      supabaseClient = null;
+      closeConfigModal();
+      loadAllData();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSupabase();
+      loadAllData();
+    });
+  </script>
+</body>
+</html>
