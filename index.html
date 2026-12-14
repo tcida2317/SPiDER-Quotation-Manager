@@ -111,7 +111,6 @@
           <select id="quoteCatFilterSelect" onchange="renderBoard()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 font-medium text-slate-700"></select>
           <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 品項..." class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg w-48 focus:outline-none focus:border-indigo-500" />
 
-          <!-- 個人看板欄位顯示自訂 -->
           <div class="relative">
             <button onclick="toggleColMenu()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition flex items-center gap-1">
               <span>👁️</span><span>顯示欄位</span>
@@ -218,13 +217,9 @@
         </div>
       </div>
 
-      <!-- 第一排：4 位報價人員 詢價未報價筆數 -->
       <div id="dashRow1Cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
-
-      <!-- 第二排：已報價追蹤筆數 / 潛在商機金額 / 轉訂單金額 / 未成交金額 -->
       <div id="dashRow2Cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
-      <!-- 下方大卡片：潛在商機金額排名 (Donut Chart + 排行圖例) -->
       <div class="bg-white rounded-xl border border-slate-200 monday-shadow p-5">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2">
@@ -258,7 +253,7 @@
     </main>
   </div>
 
-  <!-- 報價類別 25 色彈出選單 (Monday.com 風格) -->
+  <!-- 報價類別 25 色彈出選單 -->
   <div id="catPickerOverlay" onclick="closeCatPicker()" class="hidden fixed inset-0 z-40"></div>
   <div id="catPickerPopover" class="hidden fixed z-50 bg-white rounded-xl shadow-2xl border border-slate-200 p-3.5 w-[540px] max-w-[95vw]">
     <div class="flex items-center justify-between mb-2.5 pb-1.5 border-b border-slate-100">
@@ -774,7 +769,6 @@
       renderBoard(); renderDashboard(); renderCustomers();
     }
 
-    // 雲端同步讀取與寫入 app_settings
     async function loadCloudSettings() {
       try {
         const { data, error } = await supabaseClient.from('app_settings').select('*');
@@ -792,7 +786,7 @@
           localStorage.setItem('spider_fx_rates', JSON.stringify(fxRates));
         }
         updateUserUI();
-      } catch (_) { /* app_settings 尚未建立時靜默退回 localStorage */ }
+      } catch (_) {}
     }
 
     async function saveCloudSetting(key, value) {
@@ -934,12 +928,13 @@
     }
 
     function renderLastUpdatedCell(row) {
-      const who = row.updated_by || row.owner || 'Tina';
+      const who = row.updated_by || '';
       const when = row.updated_at || row.created_at;
+      if (!who && !when) return '<span class="text-slate-300 text-[11px]">-</span>';
       const meta = USER_META[who] || { short: (who || '?').slice(0, 1), color: '#64748b' };
       const fullStr = when ? new Date(when).toLocaleString('zh-TW', { hour12: false }) : '';
-      return `<div class="flex items-center gap-1.5 whitespace-nowrap" title="最後更新：${who} (${fullStr})">
-        <span class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0" style="background:${meta.color}">${meta.short}</span>
+      return `<div class="flex items-center gap-1.5 whitespace-nowrap" title="最後更新：${who || '尚未異動'} (${fullStr})">
+        ${who ? `<span class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0" style="background:${meta.color}">${meta.short}</span>` : ''}
         <span class="text-[11px] text-slate-600">${formatRelativeTime(when)}</span>
       </div>`;
     }
@@ -1167,7 +1162,6 @@
       if (files && files.length) uploadFilesForRow(files, activeDrawerItem.id, columnField);
     }
 
-    // Ctrl+V 剪貼簿直接貼上截圖上傳
     document.addEventListener('paste', async (e) => {
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -1304,7 +1298,7 @@
                    </div>`
                 : `<div onclick='openDrawer(${safeJson}, true)' class="cursor-pointer text-slate-400 hover:text-indigo-600 text-[11px]">＋ 記錄聯繫...</div>`;
 
-              const ownerOpts = OPERATORS.includes(r.owner) ? OPERATORS : [...OPERATORS, r.owner].filter(Boolean);
+              const ownerOpts = (!r.owner || OPERATORS.includes(r.owner)) ? OPERATORS : [...OPERATORS, r.owner];
               const sourceOpts = (!r.channel || SOURCES.includes(r.channel)) ? SOURCES : [r.channel, ...SOURCES];
               const stMeta = STATUS_GROUPS.find(g => g.key === (r.status || '新詢價/評估中')) || STATUS_GROUPS[0];
               const priStyle = r.priority === '特急' ? 'bg-rose-100 text-rose-700 font-bold' : (r.priority === '急件' ? 'bg-amber-100 text-amber-700 font-bold' : 'bg-slate-100 text-slate-600');
@@ -1355,14 +1349,14 @@
                       class="sheet-input w-24 font-mono font-bold text-indigo-600 text-xs" />
                   </td>` : ''}
                   ${visibleCols.col_channel ? `<td class="py-2 px-2 whitespace-nowrap">
-                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'channel', this.value)" class="sheet-input text-[11px] font-medium text-indigo-700 bg-indigo-50/70">
+                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'channel', this.value)" class="sheet-input text-[11px] font-medium ${r.channel ? 'text-indigo-700 bg-indigo-50/70' : 'text-slate-400'}">
+                      <option value="" ${!r.channel ? 'selected' : ''}>-- 未選 --</option>
                       ${sourceOpts.map(c => `<option value="${escapeHtml(c)}" ${r.channel === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
                     </select>
                   </td>` : ''}
                   ${visibleCols.col_quote_category ? `<td class="py-2 px-2 whitespace-nowrap">${getQuoteCatBadgeHtml(r.quote_category, r.id, editable)}</td>` : ''}
                   ${visibleCols.col_files ? `<td class="py-2 px-2 whitespace-nowrap">
                     <div class="flex items-center gap-1.5">
-                      <!-- 客戶圖面拖放區 -->
                       <div ondragover="event.preventDefault(); this.classList.add('drop-active')"
                            ondragleave="this.classList.remove('drop-active')"
                            ondrop="this.classList.remove('drop-active'); handleCellDrop(event, '${r.id}', 'customer_files')"
@@ -1370,7 +1364,6 @@
                         <button onclick='openDrawer(${safeJson}, false)' class="text-[11px] font-medium ${custFiles.length ? 'text-sky-800' : 'text-slate-400 hover:text-sky-700'}" title="點擊檢視或直接拖曳圖檔到此">📐${custFiles.length || ''}</button>
                         ${editable ? `<label title="點選或拖放上傳客戶圖面" class="cursor-pointer ml-0.5 px-1 text-sky-600 hover:text-sky-900 text-[10px] font-bold">＋<input type="file" multiple accept=".step,.stp,.dwg,.dxf,.pdf,.jpg,.jpeg,.png,.zip" onchange="inlineUploadFiles(event, '${r.id}', 'customer_files')" class="hidden" /></label>` : ''}
                       </div>
-                      <!-- 我方報價單拖放區 -->
                       <div ondragover="event.preventDefault(); this.classList.add('drop-active')"
                            ondragleave="this.classList.remove('drop-active')"
                            ondrop="this.classList.remove('drop-active'); handleCellDrop(event, '${r.id}', 'quote_files')"
@@ -1382,7 +1375,8 @@
                   </td>` : ''}
                   ${visibleCols.col_latest_comm ? `<td class="py-2 px-2 bg-slate-50/50">${latestCommHtml}</td>` : ''}
                   ${visibleCols.col_owner ? `<td class="py-2 px-2 whitespace-nowrap">
-                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'owner', this.value)" class="sheet-input text-xs text-slate-700">
+                    <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'owner', this.value)" class="sheet-input text-xs ${r.owner ? 'text-slate-700' : 'text-slate-400'}">
+                      <option value="" ${!r.owner ? 'selected' : ''}>-- 未指派 --</option>
                       ${ownerOpts.map(o => `<option value="${escapeHtml(o)}" ${r.owner === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
                     </select>
                   </td>` : ''}
@@ -1634,420 +1628,4 @@
         if (q.status === '已成交/轉訂單') { map[name].won += 1; map[name].wonAmt += amtNTD; }
       });
       const rows = Object.entries(map).sort((a, b) => b[1].totalAmt - a[1].totalAmt);
-      document.getElementById('customerTableBody').innerHTML = rows.length === 0
-        ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">尚無客戶資料</td></tr>`
-        : rows.map(([name, st]) => `<tr class="hover:bg-slate-50"><td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(name)}</td><td class="py-3 px-4">${st.count}</td><td class="py-3 px-4 text-emerald-600 font-medium">${st.won}</td><td class="py-3 px-4">${st.count ? Math.round((st.won / st.count) * 100) : 0}%</td><td class="py-3 px-4 text-right font-mono">${hideAmt ? 'NT$ ***' : `NT$ ${st.totalAmt.toLocaleString()}`}</td><td class="py-3 px-4 text-right font-mono text-emerald-600 font-semibold">${hideAmt ? 'NT$ ***' : `NT$ ${st.wonAmt.toLocaleString()}`}</td></tr>`).join('');
-    }
-
-    function switchTab(tab) {
-      ['board', 'dashboard', 'customers'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-        document.getElementById(`nav-${t}`).className = t === tab
-          ? 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-indigo-600 text-white font-medium transition'
-          : 'nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition';
-      });
-    }
-
-    async function uploadFileListToStorage(fileList, folderPrefix) {
-      const uploaded = [];
-      for (const file of fileList) {
-        if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-          alert(`⚠️ 檔案「${file.name}」大小超過 ${MAX_FILE_SIZE_MB} MB（Supabase 免費版上限）。\n建議先壓縮為 .zip，或改存公司 NAS／Google Drive 後將連結貼入「外部雲端連結」欄位。`);
-          continue;
-        }
-        const cleanName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-\u4e00-\u9fa5]/g, '_')}`;
-        const path = `${folderPrefix}/${cleanName}`;
-        const { error } = await supabaseClient.storage.from('quote-files').upload(path, file);
-        if (error) {
-          alert(`檔案「${file.name}」上傳失敗：${error.message}`);
-          continue;
-        }
-        const { data: pub } = supabaseClient.storage.from('quote-files').getPublicUrl(path);
-        uploaded.push({ name: file.name, url: pub.publicUrl, uploaded_at: new Date().toLocaleDateString('zh-TW') });
-      }
-      return uploaded;
-    }
-
-    function openQuoteModal(presetStatus = '新詢價/評估中') {
-      if (isViewer()) return alert('目前權限不可新增案件');
-      document.getElementById('modalTitle').textContent = '新增客戶詢價案件';
-      document.getElementById('quoteForm').reset();
-      document.getElementById('editId').value = '';
-      editingExistingCustFiles = [];
-      editingExistingQuoteFiles = [];
-      document.getElementById('modal_cust_files_preview').innerHTML = '';
-      document.getElementById('modal_quote_files_preview').innerHTML = '';
-      document.getElementById('f_status').value = presetStatus;
-      document.getElementById('f_owner').value = getCurrentUser();
-      const today = new Date().toISOString().slice(0, 10);
-      document.getElementById('f_inquiry_date').value = today;
-      const d3 = new Date(); d3.setDate(d3.getDate() + 3);
-      document.getElementById('f_next_follow').value = d3.toISOString().slice(0, 10);
-      document.getElementById('quoteModal').classList.remove('hidden');
-    }
-
-    function editQuote(item) {
-      if (!canEditRow(item)) return alert('您的權限無法編輯此案件');
-      document.getElementById('modalTitle').textContent = '編輯詢價案件';
-      document.getElementById('editId').value = item.id;
-      document.getElementById('f_quote_no').value = item.quote_no || '';
-      const fCh = document.getElementById('f_channel');
-      if (item.channel && !SOURCES.includes(item.channel)) {
-        fCh.innerHTML = `<option value="${escapeHtml(item.channel)}">${escapeHtml(item.channel)}</option>` + SOURCES.map(c => `<option value="${c}">${c}</option>`).join('');
-      } else {
-        fCh.innerHTML = SOURCES.map(c => `<option value="${c}">${c}</option>`).join('');
-      }
-      fCh.value = item.channel || SOURCES[0];
-      document.getElementById('f_quote_category').value = item.quote_category || '';
-      document.getElementById('f_priority').value = item.priority || '一般';
-      document.getElementById('f_status').value = item.status || '新詢價/評估中';
-      document.getElementById('f_customer').value = item.customer_name || '';
-      document.getElementById('f_contact').value = item.contact_person || '';
-      document.getElementById('f_owner').value = item.owner || '';
-      document.getElementById('f_summary').value = item.summary || '';
-      document.getElementById('f_currency').value = item.currency || 'NTD (未稅)';
-      document.getElementById('f_amount').value = item.amount || 0;
-      document.getElementById('f_lead_time').value = item.lead_time || '';
-      document.getElementById('f_inquiry_date').value = item.inquiry_date || '';
-      document.getElementById('f_due_date').value = item.due_date || '';
-      document.getElementById('f_next_follow').value = item.next_follow_date || '';
-      document.getElementById('f_file_url').value = item.file_url || '';
-      document.getElementById('f_notes').value = item.notes || '';
-
-      editingExistingCustFiles = Array.isArray(item.customer_files) ? item.customer_files : [];
-      editingExistingQuoteFiles = Array.isArray(item.quote_files) ? item.quote_files : [];
-      document.getElementById('modal_cust_files_preview').innerHTML = editingExistingCustFiles.map(f => `<div>✓ ${escapeHtml(f.name)}</div>`).join('');
-      document.getElementById('modal_quote_files_preview').innerHTML = editingExistingQuoteFiles.map(f => `<div>✓ ${escapeHtml(f.name)}</div>`).join('');
-      document.getElementById('quoteModal').classList.remove('hidden');
-    }
-
-    function closeQuoteModal() { document.getElementById('quoteModal').classList.add('hidden'); }
-
-    function runLeakCheck(quoteNo, amount, hasQuoteAsset) {
-      const missing = [];
-      if (!quoteNo) missing.push('• 尚未填寫「凌越報價單號」');
-      if (!amount || Number(amount) <= 0) missing.push('• 報價金額目前為 0');
-      if (!hasQuoteAsset) missing.push('• 尚未上傳我方報價單檔案或連結');
-      if (missing.length > 0) {
-        return confirm(`⚠️ 送審前防漏檢核提醒：\n\n偵測到以下項目尚未補齊：\n${missing.join('\n')}\n\n確定仍要直接送出主管簽核嗎？（按「取消」可先回去補填）`);
-      }
-      return true;
-    }
-
-    function triggerApprovalCheck() {
-      const qNo = document.getElementById('f_quote_no').value.trim();
-      const amt = document.getElementById('f_amount').value;
-      const hasFile = document.getElementById('f_quote_file_input').files.length > 0 || editingExistingQuoteFiles.length > 0 || !!document.getElementById('f_file_url').value.trim();
-      if (!runLeakCheck(qNo, amt, hasFile)) return;
-      document.getElementById('f_status').value = '主管審核/議價中';
-      alert('✅ 檢核通過！已將狀態切換為「主管審核/議價中」，請點擊「儲存至雲端」完成送審。');
-    }
-
-    async function triggerApprovalFromDrawer() {
-      if (!activeDrawerItem) return;
-      if (!canEditRow(activeDrawerItem)) return alert('您的權限無法送審此案件');
-      const qFiles = Array.isArray(activeDrawerItem.quote_files) ? activeDrawerItem.quote_files : [];
-      const hasAsset = qFiles.length > 0 || !!activeDrawerItem.file_url;
-      if (!runLeakCheck(activeDrawerItem.quote_no, activeDrawerItem.amount, hasAsset)) return;
-      const user = getCurrentUser();
-      const currentLogs = Array.isArray(activeDrawerItem.comm_logs) ? activeDrawerItem.comm_logs : [];
-      const updatedLogs = [{ author: user, channel: '系統簽核', text: '已送出報價單請求主管簽核確認', time: new Date().toLocaleString('zh-TW', { hour12: false }) }, ...currentLogs];
-      const { error } = await supabaseClient.from('quotations').update({
-        status: '主管審核/議價中',
-        comm_logs: updatedLogs,
-        updated_at: new Date().toISOString(),
-        updated_by: user
-      }).eq('id', activeDrawerItem.id);
-      if (error) return alert('送審更新失敗：' + error.message);
-      alert('✅ 已通知主管簽核，狀態更新為「主管審核/議價中」！');
-      await loadAllData();
-    }
-
-    async function saveQuote(e) {
-      e.preventDefault();
-      const btn = document.getElementById('saveQuoteBtn');
-      const id = document.getElementById('editId').value;
-      const status = document.getElementById('f_status').value;
-      const qNo = document.getElementById('f_quote_no').value.trim();
-      const amt = Number(document.getElementById('f_amount').value) || 0;
-      const fileUrl = document.getElementById('f_file_url').value.trim();
-      const custInputFiles = document.getElementById('f_cust_file_input').files;
-      const quoteInputFiles = document.getElementById('f_quote_file_input').files;
-
-      if (qNo) {
-        const dup = checkDuplicateQuoteNo(qNo, id);
-        if (dup && !confirm(`⚠️ 凌越報價單號「${qNo}」已存在於案件「${dup.customer_name}」，確定仍要儲存嗎？`)) return;
-      }
-      if (status === '主管審核/議價中' && !runLeakCheck(qNo, amt, quoteInputFiles.length > 0 || editingExistingQuoteFiles.length > 0 || !!fileUrl)) return;
-
-      btn.disabled = true; btn.textContent = '上傳與儲存中...';
-      try {
-        const newCustFiles = custInputFiles.length ? await uploadFileListToStorage(custInputFiles, 'customer') : [];
-        const newQuoteFiles = quoteInputFiles.length ? await uploadFileListToStorage(quoteInputFiles, 'quote') : [];
-
-        const payload = {
-          quote_no: qNo || null,
-          channel: document.getElementById('f_channel').value,
-          quote_category: document.getElementById('f_quote_category').value || null,
-          priority: document.getElementById('f_priority').value,
-          status: status,
-          customer_name: document.getElementById('f_customer').value.trim(),
-          contact_person: document.getElementById('f_contact').value.trim(),
-          owner: document.getElementById('f_owner').value.trim(),
-          summary: document.getElementById('f_summary').value.trim(),
-          currency: document.getElementById('f_currency').value,
-          amount: amt,
-          lead_time: document.getElementById('f_lead_time').value.trim(),
-          inquiry_date: document.getElementById('f_inquiry_date').value || null,
-          due_date: document.getElementById('f_due_date').value || null,
-          next_follow_date: document.getElementById('f_next_follow').value || null,
-          file_url: fileUrl,
-          customer_files: [...editingExistingCustFiles, ...newCustFiles],
-          quote_files: [...editingExistingQuoteFiles, ...newQuoteFiles],
-          notes: document.getElementById('f_notes').value.trim(),
-          updated_at: new Date().toISOString(),
-          updated_by: getCurrentUser()
-        };
-
-        const res = id ? await supabaseClient.from('quotations').update(payload).eq('id', id) : await supabaseClient.from('quotations').insert([payload]);
-        if (res.error) throw res.error;
-        closeQuoteModal(); await loadAllData();
-      } catch (err) {
-        alert('儲存失敗：' + err.message);
-      } finally {
-        btn.disabled = false; btn.textContent = '儲存至雲端';
-      }
-    }
-
-    async function deleteQuote(id) {
-      if (!canDeleteRow()) return alert('僅主管／管理員可刪除案件');
-      if (!confirm('確定要刪除這筆詢報價紀錄嗎？')) return;
-      const { error } = await supabaseClient.from('quotations').delete().eq('id', id);
-      if (error) return alert('刪除失敗：' + error.message);
-      await loadAllData();
-    }
-
-    function openDrawer(item, autoFocus = true) {
-      activeDrawerItem = item;
-      lastFocusedQuoteId = item.id;
-      const hideAmt = canHideAmount();
-      document.getElementById('dw_quote_no').textContent = item.quote_no || '待編單號';
-      document.getElementById('dw_channel').textContent = item.channel || '-';
-
-      const dwCat = document.getElementById('dw_quote_cat');
-      const foundCat = QUOTE_CATEGORIES.find(c => c.name === item.quote_category);
-      if (foundCat) {
-        dwCat.textContent = foundCat.name;
-        dwCat.style.backgroundColor = foundCat.bg;
-        dwCat.style.color = foundCat.text;
-        dwCat.classList.remove('hidden');
-      } else {
-        dwCat.classList.add('hidden');
-      }
-
-      document.getElementById('dw_customer').textContent = item.customer_name || '-';
-
-      const pBadge = document.getElementById('dw_priority_badge');
-      if (item.priority && item.priority !== '一般') {
-        pBadge.textContent = item.priority === '特急' ? '🔥 特急' : '⚡ 急件';
-        pBadge.classList.remove('hidden');
-      } else { pBadge.classList.add('hidden'); }
-
-      document.getElementById('dw_owner_contact').textContent = `${item.owner || '-'} / ${item.contact_person || '未填窗口'}`;
-      const isForeign = item.currency && !item.currency.startsWith('NTD');
-      document.getElementById('dw_amount').textContent = hideAmt
-        ? 'NT$ ***'
-        : `${item.currency || 'NTD'} ${(Number(item.amount) || 0).toLocaleString()}${isForeign ? ` (≈ NT$ ${getAmountNTD(item).toLocaleString()})` : ''}`;
-
-      const updWhen = item.updated_at || item.created_at;
-      document.getElementById('dw_last_updated').textContent = `${item.updated_by || item.owner || '-'} · ${updWhen ? new Date(updWhen).toLocaleString('zh-TW', { hour12: false }) : '-'}`;
-      document.getElementById('dw_lead_time_input').value = item.lead_time || '';
-      document.getElementById('dw_next_follow_input').value = item.next_follow_date || '';
-      document.getElementById('dw_summary').textContent = item.summary || '-';
-
-      const cFiles = Array.isArray(item.customer_files) ? item.customer_files : [];
-      document.getElementById('dw_cust_files_list').innerHTML = cFiles.length === 0
-        ? `<div class="text-sky-700/70">尚未上傳客戶圖面（可拖放或 Ctrl+V 貼上截圖）</div>`
-        : cFiles.map((f, idx) => `<div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-sky-200">
-            <a href="${f.url}" target="_blank" class="text-sky-700 hover:underline font-medium truncate">📐 ${escapeHtml(f.name)}</a>
-            <button onclick="removeDrawerFile('customer_files', ${idx})" class="text-rose-500 hover:text-rose-700 ml-2">刪除</button>
-          </div>`).join('');
-
-      const qFiles = Array.isArray(item.quote_files) ? item.quote_files : [];
-      let qHtml = qFiles.map((f, idx) => `<div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-indigo-200">
-          <a href="${f.url}" target="_blank" class="text-indigo-700 hover:underline font-medium truncate">📄 ${escapeHtml(f.name)}</a>
-          <button onclick="removeDrawerFile('quote_files', ${idx})" class="text-rose-500 hover:text-rose-700 ml-2">刪除</button>
-        </div>`).join('');
-      if (item.file_url) {
-        qHtml += `<div class="bg-white px-2.5 py-1.5 rounded border border-indigo-200"><a href="${item.file_url}" target="_blank" class="text-indigo-700 hover:underline font-medium">🔗 開啟外部雲端報價連結</a></div>`;
-      }
-      document.getElementById('dw_quote_files_list').innerHTML = qHtml || `<div class="text-indigo-700/70">尚未上傳我方報價單檔案（可拖放上傳）</div>`;
-
-      const similar = allQuotes.filter(q => q.id !== item.id && (
-        (item.customer_name && q.customer_name === item.customer_name) || (item.quote_category && q.quote_category === item.quote_category)
-      )).slice(0, 6);
-      document.getElementById('dw_history_count').textContent = `找到 ${similar.length} 筆相似參考`;
-      document.getElementById('dw_history_list').innerHTML = similar.length === 0
-        ? `<div class="text-amber-700/70 text-[11px]">尚無同客戶或同類別歷史紀錄</div>`
-        : similar.map(s => {
-            const isSameCust = s.customer_name === item.customer_name;
-            const wonTag = s.status === '已成交/轉訂單' ? `<span class="text-emerald-600 font-bold">[已成交]</span>` : `<span class="text-slate-400">[${s.status || ''}]</span>`;
-            return `<div class="bg-white/90 p-2 rounded-lg border border-amber-200/70 flex justify-between items-center text-[11px]">
-              <div class="truncate pr-2">
-                <span class="px-1.5 py-0.2 rounded ${isSameCust ? 'bg-amber-200/70 text-amber-900 font-bold' : 'bg-slate-100 text-slate-600'} mr-1">${isSameCust ? '同客戶' : '同類別'}</span>
-                <span class="font-medium text-slate-800">${escapeHtml(s.customer_name)}</span> - <span class="text-slate-600">${escapeHtml(s.summary)}</span>
-              </div>
-              <div class="whitespace-nowrap font-mono font-bold text-slate-800">${hideAmt ? 'NT$ ***' : `NT$ ${getAmountNTD(s).toLocaleString()}`} ${wonTag}</div>
-            </div>`;
-          }).join('');
-
-      const logs = Array.isArray(item.comm_logs) ? item.comm_logs : [];
-      document.getElementById('dw_logs_list').innerHTML = logs.length === 0
-        ? `<div class="text-center py-5 text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">尚無溝通對話紀錄，請在下方輸入並按 Enter 新增</div>`
-        : logs.map(l => `<div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-            <div class="flex justify-between items-center mb-1">
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold text-indigo-600">${escapeHtml(l.author || '業務')}</span>
-                <span class="px-1.5 py-0.2 bg-slate-100 text-slate-600 rounded text-[10px]">${escapeHtml(l.channel || '紀錄')}</span>
-              </div>
-              <span class="text-[10px] text-slate-400">${escapeHtml(l.time || '')}</span>
-            </div>
-            <div class="text-slate-700 leading-relaxed">${escapeHtml(l.text)}</div>
-          </div>`).join('');
-
-      document.getElementById('drawerOverlay').classList.remove('hidden');
-      document.getElementById('detailDrawer').classList.remove('translate-x-full');
-
-      if (autoFocus && !isViewer()) setTimeout(() => { document.getElementById('log_text').focus(); }, 180);
-    }
-
-    function closeDrawer() { activeDrawerItem = null; document.getElementById('drawerOverlay').classList.add('hidden'); document.getElementById('detailDrawer').classList.add('translate-x-full'); }
-
-    async function updateDrawerQuickFields() {
-      if (!activeDrawerItem || !canEditRow(activeDrawerItem)) return alert('您的權限無法修改此案件');
-      const leadTime = document.getElementById('dw_lead_time_input').value.trim();
-      const nextFollow = document.getElementById('dw_next_follow_input').value || null;
-      const { error } = await supabaseClient.from('quotations').update({
-        lead_time: leadTime, next_follow_date: nextFollow, updated_at: new Date().toISOString(), updated_by: getCurrentUser()
-      }).eq('id', activeDrawerItem.id);
-      if (error) return alert('更新失敗：' + error.message);
-      await loadAllData();
-    }
-
-    async function uploadDrawerFiles(e, columnField) {
-      if (!activeDrawerItem || !e.target.files.length) return;
-      await uploadFilesForRow(e.target.files, activeDrawerItem.id, columnField);
-    }
-
-    async function removeDrawerFile(columnField, idx) {
-      if (!activeDrawerItem || !canEditRow(activeDrawerItem)) return alert('您的權限無法移除檔案');
-      if (!confirm('確定要移除這個附件紀錄嗎？')) return;
-      const existing = Array.isArray(activeDrawerItem[columnField]) ? [...activeDrawerItem[columnField]] : [];
-      existing.splice(idx, 1);
-      const { error } = await supabaseClient.from('quotations').update({
-        [columnField]: existing, updated_at: new Date().toISOString(), updated_by: getCurrentUser()
-      }).eq('id', activeDrawerItem.id);
-      if (error) return alert('移除失敗：' + error.message);
-      await loadAllData();
-    }
-
-    function applyCannedPhrase(text, addDays, channel) {
-      const input = document.getElementById('log_text');
-      input.value = text;
-      if (channel) document.getElementById('log_channel').value = channel;
-      if (addDays) {
-        const d = new Date(); d.setDate(d.getDate() + addDays);
-        document.getElementById('dw_next_follow_input').value = d.toISOString().slice(0, 10);
-      }
-      input.focus();
-    }
-
-    async function addCommentLog(e) {
-      e.preventDefault();
-      if (!activeDrawerItem) return;
-      const author = document.getElementById('log_author').value.trim() || getCurrentUser();
-      const channel = document.getElementById('log_channel').value;
-      const text = document.getElementById('log_text').value.trim();
-      if (!text) return;
-
-      const currentLogs = Array.isArray(activeDrawerItem.comm_logs) ? activeDrawerItem.comm_logs : [];
-      const updatedLogs = [{ author, channel, text, time: new Date().toLocaleString('zh-TW', { hour12: false }) }, ...currentLogs];
-      const nextFollow = document.getElementById('dw_next_follow_input').value || null;
-
-      const { error } = await supabaseClient.from('quotations').update({
-        comm_logs: updatedLogs,
-        next_follow_date: nextFollow,
-        updated_at: new Date().toISOString(),
-        updated_by: author
-      }).eq('id', activeDrawerItem.id);
-      if (error) return alert('新增紀錄失敗：' + error.message);
-      document.getElementById('log_text').value = '';
-      await loadAllData();
-    }
-
-    function downloadQuotesCSV(list, filenamePrefix) {
-      if (!list.length) return alert('目前沒有可匯出的案件資料');
-      const headers = ['案件狀態', '急件程度', '凌越報價單號', '來源', '報價類別', '客戶名稱', '聯絡窗口', '項目摘要', '負責業務', '幣別', '原幣金額', '換算台幣(NTD)', '詢價日期', '預估交期(Lead Time)', '下次追蹤日', '最後更新人', '最後更新時間', '最新溝通紀錄'];
-      const rows = list.map(q => {
-        const latest = (Array.isArray(q.comm_logs) && q.comm_logs.length) ? `${q.comm_logs[0].author}(${q.comm_logs[0].channel}): ${q.comm_logs[0].text}` : '';
-        return [
-          q.status || '', q.priority || '一般', q.quote_no || '待編單號', q.channel || '', q.quote_category || '',
-          q.customer_name || '', q.contact_person || '', q.summary || '', q.owner || '',
-          q.currency || '', canHideAmount() ? '***' : (q.amount || 0), canHideAmount() ? '***' : getAmountNTD(q),
-          q.inquiry_date || '', q.lead_time || '', q.next_follow_date || '', q.updated_by || '', q.updated_at || '', latest
-        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
-      });
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
-    }
-
-    function exportFilteredToCSV() { downloadQuotesCSV(lastFilteredQuotes, '通產工業_詢報價篩選報表'); }
-
-    function openConfigModal() {
-      document.getElementById('cfg_url').value = localStorage.getItem('spider_sb_url') || BUILTIN_URL;
-      document.getElementById('cfg_key').value = localStorage.getItem('spider_sb_key') || BUILTIN_KEY;
-      document.getElementById('fx_usd').value = fxRates.USD ?? 32.5;
-      document.getElementById('fx_eur').value = fxRates.EUR ?? 34.5;
-      document.getElementById('fx_rmb').value = fxRates.RMB ?? 4.5;
-      document.getElementById('configModal').classList.remove('hidden');
-    }
-    function closeConfigModal() { document.getElementById('configModal').classList.add('hidden'); }
-    async function saveConfig() {
-      const url = document.getElementById('cfg_url').value.trim();
-      const key = document.getElementById('cfg_key').value.trim();
-      if (!url || !key) return alert('請完整填寫 URL 與 Anon Key');
-      fxRates = {
-        USD: Number(document.getElementById('fx_usd').value) || 32.5,
-        EUR: Number(document.getElementById('fx_eur').value) || 34.5,
-        RMB: Number(document.getElementById('fx_rmb').value) || 4.5
-      };
-      localStorage.setItem('spider_sb_url', url);
-      localStorage.setItem('spider_sb_key', key);
-      localStorage.setItem('spider_fx_rates', JSON.stringify(fxRates));
-      supabaseClient = null;
-      initSupabase();
-      await saveCloudSetting('fx_rates', fxRates);
-      closeConfigModal();
-      loadAllData();
-      showToast('✅ 設定與匯率已同步');
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      let savedUser = localStorage.getItem('spider_current_user');
-      if (savedUser === '冠妤') savedUser = '余佳臻';
-      if (savedUser && OPERATORS.includes(savedUser)) {
-        document.getElementById('currentUserSelect').value = savedUser;
-        lastConfirmedUser = savedUser;
-      }
-      updateUserUI();
-      populateCategoryOptions();
-      initSupabase();
-      loadAllData();
-    });
-  </script>
-</body>
-</html>
+      document.getElementById('customer
