@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通產工業｜Monday.com 詢報價與專案管理系統（雲端正式版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f1f5f9; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    .animate-slide-right { animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    tr.drag-over-row { background-color: #eef2ff !important; outline: 2px dashed #4f46e5; outline-offset: -2px; }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex text-slate-800">
+
+  <!-- 右上角即時推播 Toast 容器 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- 左側導航側邊欄 -->
+  <aside id="sidebar" class="w-60 bg-[#1e2235] text-slate-300 flex flex-col shrink-0 transition-all duration-200 z-20">
+    <div class="h-14 px-4 flex items-center justify-between border-b border-white/10">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-indigo-500 flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="layers" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold text-white tracking-wide truncate">通產工業 CRM</div>
+          <div id="cloud-status-badge" class="text-[10px] text-amber-400 font-semibold">⏳ 連線雲端資料庫中...</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto text-xs">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pt-1 pb-1">核心工作台</div>
+      <button onclick="switchTab('board')" id="nav-board" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-indigo-600 text-white font-bold shadow-xs transition">
+        <i data-lucide="kanban-square" class="w-4 h-4 shrink-0"></i><span>詢報價主看板</span>
+      </button>
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition">
+        <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i><span>戰情儀表板</span>
+      </button>
+      <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition">
+        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i><span>客戶年度戰績</span>
+      </button>
+    </nav>
+
+    <!-- 左下角登入角色切換器 -->
+    <div class="p-3 border-t border-white/10 bg-[#171a29]">
+      <div class="flex items-center gap-2.5">
+        <div id="sidebar-role-avatar" class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0">T</div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[10px] text-slate-400">目前操作人員</div>
+          <select id="role-selector" onchange="switchRole(this.value)" class="w-full bg-transparent text-xs font-extrabold text-white focus:outline-none cursor-pointer">
+            <option value="Tina" class="bg-slate-900">Tina (業務 / 管理)</option>
+            <option value="Eason" class="bg-slate-900">Eason (簽核主管)</option>
+            <option value="劉義春" class="bg-slate-900">劉義春 (業務 / 研發)</option>
+            <option value="冠妤" class="bg-slate-900">冠妤 (行政助理)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右側主工作區 -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f1f5f9]">
+    <div class="h-12 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 shrink-0 z-30">
+      <div class="flex items-center gap-2 text-xs text-slate-500 min-w-0">
+        <span class="font-bold text-slate-700">通產工業</span>
+        <span>/</span>
+        <span class="font-extrabold text-indigo-700 truncate">03_報價歷程追蹤（雲端即時同步版）</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="loadAllFromSupabase()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>重新整理雲端資料</span>
+        </button>
+        <button onclick="openSettingsModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i><span>⚙️ 系統設定</span>
+        </button>
+      </div>
+    </div>
+
+    <header class="bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
+      <div class="flex items-center gap-3">
+        <h1 id="page-title" class="text-base font-extrabold text-slate-900">03_報價歷程追蹤（總詢價追蹤）</h1>
+        <button onclick="openNewQuoteModal()" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>新增詢價</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div id="source-filter-pills" class="flex bg-slate-100 p-1 rounded-xl text-xs gap-0.5"></div>
+        <input type="text" oninput="searchQuery=this.value; renderWorkspace();" placeholder="搜尋單號 / 客戶 / 業務 / 摘要..." class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-52 focus:outline-none focus:border-indigo-500" />
+        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">📥 匯出 Excel</button>
+      </div>
+    </header>
+
+    <main id="workspace-main" class="flex-1 overflow-y-auto p-6"></main>
+  </div>
+
+  <!-- 右側明細抽屜 -->
+  <div id="drawer-overlay" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40"></div>
+  <aside id="detail-drawer" class="hidden fixed top-0 right-0 h-full w-full max-w-[560px] bg-white shadow-2xl z-50 flex flex-col animate-slide-right">
+    <div id="drawer-header" class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0"></div>
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    <div class="border-t border-slate-200 bg-slate-50 p-4 shrink-0 space-y-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex gap-1">
+          <button type="button" onclick="selectChannel('Email')" data-ch="Email" class="ch-btn px-2.5 py-1 rounded-lg font-bold bg-indigo-600 text-white">Email</button>
+          <button type="button" onclick="selectChannel('LINE')" data-ch="LINE" class="ch-btn px-2.5 py-1 rounded-lg font-semibold bg-white border border-slate-200">LINE</button>
+          <button type="button" onclick="selectChannel('電話')" data-ch="電話" class="ch-btn px-2.5 py-1 rounded-lg font-semibold bg-white border border-slate-200">電話</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] text-slate-500">下次追蹤日：</span>
+          <input type="date" id="drawer-followup-date" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="drawer-comm-input" type="text" placeholder="輸入本次客戶溝通摘要（即時寫入雲端資料庫）..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-indigo-500" onkeydown="if(event.key==='Enter') addCommLog()" />
+        <button onclick="addCommLog()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">新增紀錄</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 通用 Modal (新增詢價 / 系統設定) -->
+  <div id="app-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-[60] flex items-center justify-center p-4">
+    <div id="app-modal-content" class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"></div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. Supabase 雲端資料庫連線設定（已填入您的專案網址與公開金鑰）
+    // =========================================================
+    const SUPABASE_URL = 'https://zwhxuzqkggeitzoigvms.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_FxuH1A7wW0VJ5MFJuWpWEQ_jPSjKDly';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Google Apps Script Web App 網址（部署 GAS 後貼入此處或於右上角設定填入）
+    let GAS_WEB_APP_URL = localStorage.getItem('tc_gas_url') || '';
+
+    const TODAY = new Date().toISOString().slice(0, 10);
+    let currentRole = 'Tina';
+    let currentTab = 'board';
+    let sourceFilter = 'ALL';
+    let searchQuery = '';
+    let selectedInquiryId = null;
+    let selectedChannel = 'Email';
+
+    let PRODUCT_CATEGORIES = ['傳統內模', '免對內模', '機頭/模頭', '蜂巢板', '拋光蝸牛', '智能櫃', '周邊配件/耗材'];
+    let INQUIRY_SOURCES = ['通產-國內', '通產-國外', '一申全球', '格智工業'];
+    let URGENCY_LEVELS = ['一般', '急件', '特急'];
+    let SALES_REPS = [
+      { id: 'Tina', label: 'Tina (林怡婷)' },
+      { id: '劉義春', label: '劉義春' },
+      { id: '立翔', label: '立翔' },
+      { id: '冠妤', label: '冠妤' }
+    ];
+
+    const STATUS_CONFIG = {
+      quoting: { label: '詢價中 / 未報價', cellBg: 'bg-[#0086C0]' },
+      pending_approval: { label: '待主管簽核', cellBg: 'bg-[#FDAB3D]' },
+      draft_ready: { label: '已核准待寄出', cellBg: 'bg-[#A25DDC]' },
+      quoted_tracking: { label: '已報價追蹤中', cellBg: 'bg-[#00C875]' },
+      won: { label: '已成交', cellBg: 'bg-emerald-700' },
+      lost: { label: '已結案(未成交)', cellBg: 'bg-slate-500' }
+    };
+
+    let db_customers = [];
+    let db_quotes = [];
+    let db_comm_logs = [];
+
+    // =========================================================
+    // 2. 從 Supabase 載入真實雲端資料
+    // =========================================================
+    async function loadAllFromSupabase() {
+      const badge = document.getElementById('cloud-status-badge');
+      try {
+        const [custRes, quoteRes, logRes, optRes] = await Promise.all([
+          sb.from('customers').select('*').order('customer_id'),
+          sb.from('quotes').select('*').order('created_at', { ascending: false }),
+          sb.from('comm_logs').select('*').order('created_at', { ascending: false }),
+          sb.from('system_options').select('*')
+        ]);
+
+        if (custRes.error) throw custRes.error;
+        db_customers = custRes.data || [];
+        db_quotes = quoteRes.data || [];
+        db_comm_logs = logRes.data || [];
+
+        (optRes.data || []).forEach(row => {
+          if (row.option_group === 'category') PRODUCT_CATEGORIES = row.options_json;
+          if (row.option_group === 'source') INQUIRY_SOURCES = row.options_json;
+          if (row.option_group === 'urgency') URGENCY_LEVELS = row.options_json;
+          if (row.option_group === 'sales') SALES_REPS = row.options_json;
+        });
+
+        badge.textContent = '🟢 雲端資料庫已連線';
+        badge.className = 'text-[10px] text-emerald-400 font-semibold';
+        renderSourcePills();
+        renderWorkspace();
+        if (selectedInquiryId) renderDrawer(selectedInquiryId);
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+        badge.textContent = '🔴 請先執行 01_supabase_schema.sql';
+        badge.className = 'text-[10px] text-rose-400 font-semibold';
+        showToast('尚未偵測到資料表', '請確認已在 Supabase SQL Editor 執行 01_supabase_schema.sql');
+      }
+    }
+
+    function getCustomer(id) {
+      return db_customers.find(c => c.customer_id === id) || { customer_id: id, company_name: id, short_name: id, primary_contact: '-', contact_email: '' };
+    }
+
+    function isOverdue(q) {
+      if (q.status === 'won' || q.status === 'lost') return false;
+      return q.next_follow_date && q.next_follow_date <= TODAY;
+    }
+
+    function formatMoney(num) {
+      if (currentRole === '劉義春') return '*** (權限隱藏)';
+      return 'NT$ ' + Number(num || 0).toLocaleString();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('bg-indigo-600', 'text-white');
+        b.classList.add('text-slate-300');
+      });
+      const active = document.getElementById(`nav-${tab}`);
+      if (active) { active.classList.remove('text-slate-300'); active.classList.add('bg-indigo-600', 'text-white'); }
+      renderWorkspace();
+      lucide.createIcons();
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      document.getElementById('sidebar-role-avatar').textContent = role.slice(0, 1);
+      renderWorkspace();
+      if (selectedInquiryId) renderDrawer(selectedInquiryId);
+      lucide.createIcons();
+    }
+
+    function renderSourcePills() {
+      const el = document.getElementById('source-filter-pills');
+      if (!el) return;
+      el.innerHTML = ['ALL', ...INQUIRY_SOURCES].map(src => `
+        <button onclick="sourceFilter='${src}'; renderSourcePills(); renderWorkspace(); lucide.createIcons();" class="px-2.5 py-1 rounded-lg font-bold transition ${sourceFilter === src ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600'}">
+          ${src === 'ALL' ? '全部來源' : src}
+        </button>
+      `).join('');
+    }
+
+    function renderWorkspace() {
+      const main = document.getElementById('workspace-main');
+      if (currentTab === 'board') renderBoard(main);
+      else if (currentTab === 'dashboard') renderDashboard(main);
+      else if (currentTab === 'customers') renderCustomers(main);
+    }
+
+    function renderBoard(container) {
+      const qLower = searchQuery.trim().toLowerCase();
+      const filtered = db_quotes.filter(q => {
+        if (sourceFilter !== 'ALL' && q.source !== sourceFilter) return false;
+        if (!qLower) return true;
+        const cust = getCustomer(q.customer_id);
+        return (q.item_title || '').toLowerCase().includes(qLower) || (q.cq_number || '').toLowerCase().includes(qLower) || cust.short_name.toLowerCase().includes(qLower) || (q.owner_sales || '').toLowerCase().includes(qLower);
+      });
+
+      const groups = [
+        { key: 'quoting', title: '🔵 詢價中 / 未報價（凌越單號待補）', color: '#0086C0', statuses: ['quoting'] },
+        { key: 'pending_approval', title: '🟠 待主管簽核（等待 Eason 核准）', color: '#FDAB3D', statuses: ['pending_approval'] },
+        { key: 'draft_ready', title: '🟣 已核准待寄出（信箱回覆草稿已備妥）', color: '#A25DDC', statuses: ['draft_ready'] },
+        { key: 'tracking_won', title: '🟢 已報價追蹤中 / 已成交結案', color: '#00C875', statuses: ['quoted_tracking', 'won', 'lost'] }
+      ];
+
+      container.innerHTML = `<div class="space-y-6 pb-10">` + groups.map(grp => {
+        const rows = filtered.filter(q => grp.statuses.includes(q.status));
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-extrabold" style="color:${grp.color}">${grp.title}</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${rows.length} 筆</span>
+              </div>
+              <span class="text-[11px] text-slate-400">支援直接拖曳報價單 PDF / JPG / Excel 至任一列上傳</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[1120px]">
+                <thead>
+                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                    <th class="py-2.5 px-3 w-[230px] border-r border-slate-200">項目（總詢價摘要）</th>
+                    <th class="py-2.5 px-3 w-[180px] border-r border-slate-200">最新溝通紀錄</th>
+                    <th class="py-2.5 px-2 w-[120px] text-center border-r border-slate-200">詢價狀態</th>
+                    <th class="py-2.5 px-2 w-[80px] text-center border-r border-slate-200">緊急度</th>
+                    <th class="py-2.5 px-2 w-[95px] text-center border-r border-slate-200">負責業務</th>
+                    <th class="py-2.5 px-2 w-[105px] text-center border-r border-slate-200">來源</th>
+                    <th class="py-2.5 px-2 w-[115px] text-center border-r border-slate-200">報價類別</th>
+                    <th class="py-2.5 px-2 w-[110px] text-center border-r border-slate-200">預估交期</th>
+                    <th class="py-2.5 px-2 w-[125px] text-center border-r border-slate-200">凌越報價單號</th>
+                    <th class="py-2.5 px-2 w-[95px] text-center border-r border-slate-200">報價檔案</th>
+                    <th class="py-2.5 px-2 w-[110px] text-right border-r border-slate-200">報價金額</th>
+                    <th class="py-2.5 px-2 w-[135px] text-center border-r border-slate-200">下次追蹤日</th>
+                    <th class="py-2.5 px-2 w-[95px] text-center">快速簽核</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-xs">
+                  ${rows.map(q => renderRow(q, grp.color)).join('') || `<tr><td colspan="13" class="py-6 text-center text-slate-400">此群組目前無案件，點擊上方「＋ 新增詢價」建立第一筆</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    function renderRow(q, groupColor) {
+      const cust = getCustomer(q.customer_id);
+      const st = STATUS_CONFIG[q.status] || STATUS_CONFIG.quoting;
+      const overdue = isOverdue(q);
+      const logs = db_comm_logs.filter(l => l.inquiry_id === q.inquiry_id);
+      const latestLog = logs[0];
+      const urgColor = q.urgency === '特急' ? 'bg-rose-600 text-white' : q.urgency === '急件' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700';
+
+      return `
+        <tr onclick="openDrawer('${q.inquiry_id}')"
+            ondragover="event.preventDefault(); this.classList.add('drag-over-row');"
+            ondragleave="this.classList.remove('drag-over-row');"
+            ondrop="handleDropFile(event, '${q.inquiry_id}')"
+            class="hover:bg-slate-50 transition cursor-pointer">
+          <td class="py-2.5 px-3 border-r border-slate-200" style="border-left: 4px solid ${overdue ? '#e11d48' : groupColor};">
+            <div class="font-bold text-slate-900 truncate" title="${q.item_title}">${q.item_title}</div>
+            <div class="text-[10px] mt-0.5 flex items-center gap-1.5">
+              <span class="font-mono font-bold text-indigo-700">${cust.customer_id} ${cust.short_name}</span>
+              ${overdue ? '<span class="text-rose-600 font-extrabold">⚠️ 逾期</span>' : ''}
+            </div>
+          </td>
+          <td class="py-2 px-2.5 border-r border-slate-200">
+            ${latestLog ? `<div class="text-[11px] text-slate-700 truncate">${latestLog.summary}</div><div class="text-[10px] text-slate-400">${latestLog.logged_by}・${latestLog.channel}</div>` : `<span class="text-slate-400 italic text-[11px]">＋ 點此新增紀錄</span>`}
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <select onchange="patchQuote('${q.inquiry_id}', { status: this.value })" class="w-full ${st.cellBg} text-white text-[11px] font-extrabold rounded-lg py-1.5 px-1 text-center cursor-pointer">
+              ${Object.entries(STATUS_CONFIG).map(([k, v]) => `<option value="${k}" ${q.status === k ? 'selected' : ''} class="bg-slate-900">${v.label}</option>`).join('')}
+            </select>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <select onchange="patchQuote('${q.inquiry_id}', { urgency: this.value })" class="w-full ${urgColor} text-[11px] font-extrabold rounded-lg py-1.5 px-1 text-center cursor-pointer">
+              ${URGENCY_LEVELS.map(u => `<option value="${u}" ${q.urgency === u ? 'selected' : ''} class="bg-white text-slate-800">${u}</option>`).join('')}
+            </select>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <select onchange="patchQuote('${q.inquiry_id}', { owner_sales: this.value })" class="w-full bg-transparent text-xs font-bold text-slate-800 rounded py-1 text-center cursor-pointer">
+              ${SALES_REPS.map(s => `<option value="${s.id}" ${q.owner_sales === s.id ? 'selected' : ''}>${s.id}</option>`).join('')}
+            </select>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <select onchange="patchQuote('${q.inquiry_id}', { source: this.value })" class="w-full bg-lime-100 text-lime-900 border border-lime-300 text-[11px] font-extrabold rounded-lg py-1.5 px-1 text-center cursor-pointer">
+              ${INQUIRY_SOURCES.map(src => `<option value="${src}" ${q.source === src ? 'selected' : ''} class="bg-white text-slate-800">${src}</option>`).join('')}
+            </select>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <select onchange="patchQuote('${q.inquiry_id}', { product_line: this.value })" class="w-full bg-teal-50 text-teal-800 border border-teal-300 text-[11px] font-extrabold rounded-lg py-1.5 px-1 text-center cursor-pointer">
+              ${PRODUCT_CATEGORIES.map(cat => `<option value="${cat}" ${q.product_line === cat ? 'selected' : ''} class="bg-white text-slate-800">${cat}</option>`).join('')}
+            </select>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <input type="text" value="${q.lead_time || ''}" placeholder="填交期" onchange="patchQuote('${q.inquiry_id}', { lead_time: this.value.trim() })" class="w-full bg-transparent hover:bg-slate-100 rounded px-1 py-1 text-center text-[11px] font-bold" />
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <input type="text" value="${q.cq_number || ''}" placeholder="填CQ單號" onchange="patchQuote('${q.inquiry_id}', { cq_number: this.value.trim().toUpperCase() })" class="w-full bg-slate-50 rounded px-1.5 py-1 text-center font-mono text-[11px] font-bold text-indigo-800" />
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <label class="inline-flex items-center px-2 py-0.5 rounded border ${q.quote_pdf_name ? 'bg-rose-100 text-rose-800 border-rose-300' : 'border-dashed border-slate-300 text-slate-500'} text-[11px] font-bold cursor-pointer">
+              <span>${q.quote_pdf_name ? '已附檔' : '＋上傳'}</span>
+              <input type="file" class="hidden" onchange="uploadQuoteFileToCloud(event.target.files[0], '${q.inquiry_id}')" />
+            </label>
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-right">
+            ${currentRole === '劉義春' ? '<span class="text-slate-400">***</span>' : `
+              <input type="number" value="${q.quoted_amount || ''}" placeholder="0" onchange="patchQuote('${q.inquiry_id}', { quoted_amount: Number(this.value)||0 })" class="w-full bg-transparent hover:bg-slate-100 rounded px-1.5 py-1 text-right font-extrabold text-xs" />
+            `}
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 border-r border-slate-200 text-center">
+            <input type="date" value="${q.next_follow_date || ''}" onchange="patchQuote('${q.inquiry_id}', { next_follow_date: this.value })" class="w-full ${overdue ? 'bg-rose-50 text-rose-700 font-extrabold' : 'bg-transparent'} text-[10px] rounded px-1 py-1 text-center" />
+          </td>
+          <td onclick="event.stopPropagation()" class="p-1.5 text-center">
+            ${q.status === 'quoting' ? `<button onclick="triggerApproval('${q.inquiry_id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold">通知簽核</button>` : `<button onclick="openDrawer('${q.inquiry_id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">檢視</button>`}
+          </td>
+        </tr>
+      `;
+    }
+
+    // =========================================================
+    // 3. 雲端資料庫寫入與檔案上傳 (Supabase Storage + REST)
+    // =========================================================
+    async function patchQuote(inquiryId, updates) {
+      updates.updated_at = new Date().toISOString();
+      const { error } = await sb.from('quotes').update(updates).eq('inquiry_id', inquiryId);
+      if (error) {
+        showToast('更新失敗', error.message);
+        return;
+      }
+      await loadAllFromSupabase();
+      showToast('已同步儲存至雲端資料庫', '所有成員畫面已即時更新');
+    }
+
+    async function handleDropFile(e, inquiryId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over-row');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) await uploadQuoteFileToCloud(file, inquiryId);
+    }
+
+    async function uploadQuoteFileToCloud(file, inquiryId) {
+      if (!file) return;
+      showToast('正在上傳報價檔案至雲端...', file.name);
+      const filePath = `${inquiryId}/${Date.now()}_${file.name}`;
+      const { error: upErr } = await sb.storage.from('quote-files').upload(filePath, file, { upsert: true });
+      if (upErr) {
+        showToast('檔案上傳失敗', upErr.message);
+        return;
+      }
+      const { data: pub } = sb.storage.from('quote-files').getPublicUrl(filePath);
+      await patchQuote(inquiryId, {
+        quote_pdf_name: file.name,
+        quote_pdf_url: pub.publicUrl,
+        quoted_sent_date: TODAY
+      });
+      await sb.from('comm_logs').insert({
+        inquiry_id: inquiryId,
+        channel: '報價檔案',
+        summary: `📎 已上傳報價檔案「${file.name}」至雲端空間。`,
+        logged_by: currentRole
+      });
+      await loadAllFromSupabase();
+    }
+
+    async function triggerApproval(inquiryId) {
+      await patchQuote(inquiryId, { status: 'pending_approval' });
+      await sb.from('comm_logs').insert({
+        inquiry_id: inquiryId,
+        channel: '系統簽核',
+        summary: `📤 業務 ${currentRole} 送出報價簽核，系統已通知主管 Eason。`,
+        logged_by: currentRole
+      });
+      if (GAS_WEB_APP_URL) {
+        fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          body: JSON.stringify({ action: 'send_approval_email', inquiry_id: inquiryId })
+        });
+      }
+      await loadAllFromSupabase();
+      showToast('已送出主管簽核', GAS_WEB_APP_URL ? '已同步寄出附檔簽核信給 Eason' : '狀態已改為待主管簽核（可於設定填入 GAS 網址自動寄信）');
+    }
+
+    // =========================================================
+    // 4. 抽屜、新增詢價、戰情室與設定視窗
+    // =========================================================
+    function openDrawer(inquiryId) {
+      selectedInquiryId = inquiryId;
+      const q = db_quotes.find(item => item.inquiry_id === inquiryId);
+      if (!q) return;
+      document.getElementById('drawer-followup-date').value = q.next_follow_date || TODAY;
+      renderDrawer(inquiryId);
+      document.getElementById('drawer-overlay').classList.remove('hidden');
+      document.getElementById('detail-drawer').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      selectedInquiryId = null;
+      document.getElementById('drawer-overlay').classList.add('hidden');
+      document.getElementById('detail-drawer').classList.add('hidden');
+    }
+
+    function renderDrawer(inquiryId) {
+      const q = db_quotes.find(item => item.inquiry_id === inquiryId);
+      if (!q) return;
+      const cust = getCustomer(q.customer_id);
+      const logs = db_comm_logs.filter(l => l.inquiry_id === inquiryId);
+
+      document.getElementById('drawer-header').innerHTML = `
+        <div class="min-w-0">
+          <span class="text-xs font-mono font-bold text-slate-500">${q.inquiry_id}</span>
+          <h2 class="text-base font-extrabold text-slate-900 truncate mt-0.5">${q.item_title}</h2>
+        </div>
+        <button onclick="closeDrawer()" class="p-2 rounded-xl hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-xs">
+          <div class="font-extrabold text-indigo-700">${cust.customer_id} ${cust.company_name}</div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+            <div><span class="text-[10px] text-slate-400 block">凌越單號</span><b>${q.cq_number || '待補'}</b></div>
+            <div><span class="text-[10px] text-slate-400 block">報價金額</span><b>${formatMoney(q.quoted_amount)}</b></div>
+            <div><span class="text-[10px] text-slate-400 block">預估交期</span><b>${q.lead_time || '未填'}</b></div>
+            <div><span class="text-[10px] text-slate-400 block">報價檔案</span>${q.quote_pdf_url ? `<a href="${q.quote_pdf_url}" target="_blank" class="text-indigo-600 underline font-bold">${q.quote_pdf_name} ↗</a>` : '尚未上傳'}</div>
+          </div>
+        </div>
+
+        ${q.status === 'pending_approval' ? `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2 text-xs">
+            <div class="font-extrabold text-amber-900">👑 主管簽核決行</div>
+            <button onclick="patchQuote('${q.inquiry_id}', { status: 'draft_ready' })" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">✅ 核准報價（轉為已核准待寄出）</button>
+          </div>
+        ` : ''}
+
+        <div>
+          <h3 class="text-xs font-extrabold text-slate-900 mb-2">💬 客戶溝通與簽核歷程 (${logs.length})</h3>
+          <div class="space-y-2">
+            ${logs.map(l => `
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                <div class="flex justify-between mb-1"><span class="font-bold">${l.logged_by} [${l.channel}]</span><span class="text-[10px] text-slate-400">${new Date(l.created_at).toLocaleString('zh-TW')}</span></div>
+                <p class="text-slate-700">${l.summary}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function selectChannel(ch) {
+      selectedChannel = ch;
+      document.querySelectorAll('.ch-btn').forEach(btn => {
+        btn.className = btn.dataset.ch === ch ? 'ch-btn px-2.5 py-1 rounded-lg font-bold bg-indigo-600 text-white' : 'ch-btn px-2.5 py-1 rounded-lg font-semibold bg-white border border-slate-200';
+      });
+    }
+
+    async function addCommLog() {
+      if (!selectedInquiryId) return;
+      const input = document.getElementById('drawer-comm-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const followDate = document.getElementById('drawer-followup-date').value;
+
+      await sb.from('comm_logs').insert({
+        inquiry_id: selectedInquiryId,
+        channel: selectedChannel,
+        summary: text,
+        logged_by: currentRole
+      });
+      if (followDate) {
+        await sb.from('quotes').update({ next_follow_date: followDate }).eq('inquiry_id', selectedInquiryId);
+      }
+      input.value = '';
+      await loadAllFromSupabase();
+    }
+
+    function openNewQuoteModal() {
+      document.getElementById('app-modal-content').innerHTML = `
+        <div class="px-5 py-3.5 bg-indigo-600 text-white flex items-center justify-between">
+          <h3 class="text-sm font-extrabold">＋ 新增總詢價追蹤項目</h3>
+          <button onclick="closeAppModal()"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 space-y-3 text-xs">
+          <div><label class="font-bold block mb-1">項目摘要：</label><input id="m-title" type="text" placeholder="如：大恒261214詢價內模" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-bold block mb-1">客戶：</label><select id="m-cust" class="w-full border border-slate-300 rounded-xl px-2.5 py-2">${db_customers.map(c => `<option value="${c.customer_id}">${c.customer_id} ${c.short_name}</option>`).join('')}</select></div>
+            <div><label class="font-bold block mb-1">負責業務：</label><select id="m-sales" class="w-full border border-slate-300 rounded-xl px-2.5 py-2">${SALES_REPS.map(s => `<option value="${s.id}">${s.id}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="font-bold block mb-1">來源：</label><select id="m-src" class="w-full border border-slate-300 rounded-xl px-2 py-2">${INQUIRY_SOURCES.map(s => `<option value="${s}">${s}</option>`).join('')}</select></div>
+            <div><label class="font-bold block mb-1">報價類別：</label><select id="m-cat" class="w-full border border-slate-300 rounded-xl px-2 py-2">${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
+            <div><label class="font-bold block mb-1">預估交期：</label><input id="m-lead" type="text" placeholder="如 15工作天" class="w-full border border-slate-300 rounded-xl px-2 py-2" /></div>
+          </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+          <button onclick="closeAppModal()" class="px-4 py-2 rounded-xl border text-xs font-bold">取消</button>
+          <button onclick="submitNewQuote()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">儲存至雲端</button>
+        </div>
+      `;
+      document.getElementById('app-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    async function submitNewQuote() {
+      const title = document.getElementById('m-title').value.trim();
+      if (!title) return;
+      const newId = 'INQ-' + Date.now().toString().slice(-6);
+      await sb.from('quotes').insert({
+        inquiry_id: newId,
+        item_title: title,
+        customer_id: document.getElementById('m-cust').value,
+        owner_sales: document.getElementById('m-sales').value,
+        source: document.getElementById('m-src').value,
+        product_line: document.getElementById('m-cat').value,
+        lead_time: document.getElementById('m-lead').value.trim(),
+        quote_date: TODAY,
+        next_follow_date: TODAY
+      });
+      closeAppModal();
+      await loadAllFromSupabase();
+      showToast('已建立並同步至 Supabase', title);
+    }
+
+    function openSettingsModal() {
+      document.getElementById('app-modal-content').innerHTML = `
+        <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+          <h3 class="text-sm font-extrabold">⚙️ 系統自動化連線設定</h3>
+          <button onclick="closeAppModal()"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 space-y-3 text-xs">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Google Apps Script 網頁應用程式網址 (WEB_APP_URL)：</label>
+            <input id="gas-url-input" type="text" value="${GAS_WEB_APP_URL}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono text-xs" />
+            <p class="text-[11px] text-slate-500 mt-1">部署完 02_google_apps_script.gs 後貼上網址，按「通知簽核」即自動寄出附檔簽核信給主管。</p>
+          </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+          <button onclick="closeAppModal()" class="px-4 py-2 rounded-xl border text-xs font-bold">取消</button>
+          <button onclick="GAS_WEB_APP_URL=document.getElementById('gas-url-input').value.trim(); localStorage.setItem('tc_gas_url', GAS_WEB_APP_URL); closeAppModal(); showToast('設定已儲存', '自動化簽核寄信連線已更新');" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">儲存設定</button>
+        </div>
+      `;
+      document.getElementById('app-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeAppModal() { document.getElementById('app-modal').classList.add('hidden'); }
+
+    function renderDashboard(container) {
+      const totalQuoted = db_quotes.reduce((s, q) => s + Number(q.quoted_amount || 0), 0);
+      const wonList = db_quotes.filter(q => q.status === 'won');
+      const totalWon = wonList.reduce((s, q) => s + Number(q.actual_amount || q.quoted_amount || 0), 0);
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200"><span class="text-xs text-slate-500">雲端總詢價筆數</span><div class="text-2xl font-extrabold mt-1">${db_quotes.length} 筆</div></div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200"><span class="text-xs text-slate-500">累計報價總額</span><div class="text-2xl font-extrabold text-indigo-700 mt-1">${formatMoney(totalQuoted)}</div></div>
+          <div class="bg-white rounded-2xl p-5 border border-emerald-200"><span class="text-xs text-emerald-700">已成交總額 (${wonList.length}筆)</span><div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatMoney(totalWon)}</div></div>
+        </div>
+      `;
+    }
+
+    function renderCustomers(container) {
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          ${db_customers.map(c => `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-1 text-xs">
+              <div class="font-mono font-extrabold text-indigo-700">${c.customer_id}</div>
+              <div class="text-sm font-extrabold text-slate-900">${c.company_name}</div>
+              <div class="text-slate-500">窗口：${c.primary_contact} (${c.contact_email})</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function exportCSV() {
+      const headers = ['系統單號', '項目摘要', '客戶', '狀態', '緊急度', '負責業務', '來源', '報價類別', '預估交期', '凌越單號', '報價金額', '下次追蹤日'];
+      const rows = db_quotes.map(q => [q.inquiry_id, `"${q.item_title}"`, getCustomer(q.customer_id).short_name, (STATUS_CONFIG[q.status]||{}).label, q.urgency, q.owner_sales, q.source, q.product_line, `"${q.lead_time||''}"`, q.cq_number||'', q.quoted_amount||0, q.next_follow_date||''].join(','));
+      const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `通產工業_總詢價追蹤_${TODAY}.csv`; a.click();
+    }
+
+    function showToast(title, sub) {
+      const c = document.getElementById('toast-container');
+      const t = document.createElement('div');
+      t.className = 'bg-slate-900 text-white rounded-2xl p-3 shadow-xl border border-white/15 text-xs pointer-events-auto';
+      t.innerHTML = `<div class="font-extrabold">${title}</div><div class="text-slate-300 text-[11px] mt-0.5">${sub || ''}</div>`;
+      c.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    window.onload = loadAllFromSupabase;
+  </script>
+</body>
+</html>
