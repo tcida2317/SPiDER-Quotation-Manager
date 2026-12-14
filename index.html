@@ -58,15 +58,17 @@
           <div id="currentUserAvatar" class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0">T</div>
           <div class="min-w-0">
             <div class="text-[10px] text-slate-400">目前操作人員</div>
-            <div id="currentRoleBadge" class="text-[10px] font-semibold text-amber-300 truncate">👑 主管權限</div>
+            <div id="currentRoleBadge" class="text-[10px] font-semibold text-amber-300 truncate">👑 主管／管理員</div>
           </div>
         </div>
         <select id="currentUserSelect" onchange="handleUserSwitchRequest()" class="bg-slate-800 text-white text-[11px] px-2 py-1 rounded border border-slate-600 focus:outline-none">
           <option value="Tina">Tina</option>
-          <option value="Eason">Eason</option>
           <option value="劉義春">劉義春</option>
-          <option value="冠妤">冠妤</option>
+          <option value="余佳臻">余佳臻</option>
+          <option value="Eason">Eason</option>
           <option value="鍾政興">鍾政興</option>
+          <option value="張維真">張維真</option>
+          <option value="戴雯婷">戴雯婷</option>
         </select>
       </div>
       <div class="flex items-center justify-between pt-1 border-t border-slate-800">
@@ -83,7 +85,6 @@
     <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between flex-shrink-0">
       <div class="text-xs text-slate-500">通產工業 / <span id="breadcrumbTitle" class="text-slate-800 font-medium">客戶詢價追蹤 (雲端即時同步版)</span></div>
       <div class="flex items-center gap-2.5">
-        <span id="dashQuickHint" class="hidden text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full font-medium"></span>
         <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">🔄 重新整理</button>
         <button onclick="openConfigModal()" class="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition">⚙️ 系統設定</button>
       </div>
@@ -166,10 +167,12 @@
         <span class="text-slate-400">改派業務：</span>
         <select id="batchOwnerSelect" class="bg-slate-800 text-white px-2 py-1 rounded border border-slate-600">
           <option value="Tina">Tina</option>
-          <option value="Eason">Eason</option>
           <option value="劉義春">劉義春</option>
-          <option value="冠妤">冠妤</option>
+          <option value="余佳臻">余佳臻</option>
+          <option value="Eason">Eason</option>
           <option value="鍾政興">鍾政興</option>
+          <option value="張維真">張維真</option>
+          <option value="戴雯婷">戴雯婷</option>
         </select>
         <button onclick="batchReassignOwner()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 rounded font-semibold">套用</button>
       </div>
@@ -529,21 +532,21 @@
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
         <div>
           <h3 class="font-bold text-sm text-slate-800">🛡️ 操作人員權限與切換驗證設定</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">設定各人員角色（主管 / 一般業務 / 只讀訪客）與切換 PIN 碼</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">設定各人員角色（主管 / 一般業務 / 業務助理 / 只讀訪客）與切換 PIN 碼</p>
         </div>
         <button onclick="closePermModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
       </div>
-      <div class="p-5 space-y-4 text-xs">
+      <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto custom-scrollbar">
         <div id="permUserRows" class="space-y-2"></div>
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
           <div class="font-bold text-slate-700">安全控管規則</div>
           <label class="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" id="perm_sales_own_only" class="rounded text-indigo-600" />
-            <span>一般業務僅可編輯「自己負責」的案件（不可改他人案件）</span>
+            <span>一般業務僅可編輯「自己負責」的案件（主管與業務助理仍可協助編輯全案）</span>
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" id="perm_sales_can_delete" class="rounded text-indigo-600" />
-            <span>允許一般業務刪除案件（預設僅主管可刪除）</span>
+            <span>允許一般業務／業務助理刪除案件（預設僅主管可刪除）</span>
           </label>
           <label class="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" id="perm_viewer_hide_amt" class="rounded text-indigo-600" />
@@ -582,7 +585,6 @@
       '一申全球'
     ];
 
-    // Monday.com 24 種報價類別彩標
     const QUOTE_CATEGORIES = [
       { name: '機頭', bg: '#e2445c', text: '#ffffff' },
       { name: '押周-法蘭', bg: '#66ccff', text: '#1e293b' },
@@ -610,27 +612,46 @@
       { name: '加工', bg: '#784bd1', text: '#ffffff' }
     ];
 
-    const OPERATORS = ['Tina', 'Eason', '劉義春', '冠妤', '鍾政興'];
+    const OPERATORS = ['Tina', '劉義春', '余佳臻', 'Eason', '鍾政興', '張維真', '戴雯婷'];
     const USER_META = {
       'Tina':   { short: 'T', color: '#00875a', dashLabel: '通產_TINA' },
-      'Eason':  { short: 'E', color: '#2563eb', dashLabel: '通產_EASON' },
       '劉義春': { short: '春', color: '#4f46e5', dashLabel: '通產_春' },
-      '冠妤':   { short: '妤', color: '#db2777', dashLabel: '通產_HALEY' },
-      '鍾政興': { short: '興', color: '#d97706', dashLabel: '通產_ASHIN' }
+      '余佳臻': { short: '臻', color: '#db2777', dashLabel: '通產_余佳臻' },
+      'Eason':  { short: 'E', color: '#2563eb', dashLabel: '通產_EASON' },
+      '鍾政興': { short: '興', color: '#d97706', dashLabel: '通產_ASHIN' },
+      '張維真': { short: '真', color: '#0891b2', dashLabel: '通產_張維真' },
+      '戴雯婷': { short: '婷', color: '#7c3aed', dashLabel: '通產_戴雯婷' }
     };
 
     const DEFAULT_USER_PERMS = {
       'Tina':   { role: 'admin', pin: '' },
       '劉義春': { role: 'admin', pin: '' },
+      '余佳臻': { role: 'admin', pin: '' },
       'Eason':  { role: 'sales', pin: '' },
-      '冠妤':   { role: 'sales', pin: '' },
-      '鍾政興': { role: 'sales', pin: '' }
+      '鍾政興': { role: 'sales', pin: '' },
+      '張維真': { role: 'assistant', pin: '' },
+      '戴雯婷': { role: 'assistant', pin: '' }
     };
     const DEFAULT_PERM_CONFIG = { salesEditOwnOnly: false, salesCanDelete: false, viewerHideAmt: true };
 
-    let userPerms = JSON.parse(localStorage.getItem('spider_user_perms') || 'null') || structuredClone(DEFAULT_USER_PERMS);
+    function loadAndMigratePerms() {
+      let saved = JSON.parse(localStorage.getItem('spider_user_perms') || 'null') || {};
+      if (saved['冠妤']) delete saved['冠妤'];
+      const merged = {};
+      OPERATORS.forEach(op => {
+        merged[op] = saved[op] || structuredClone(DEFAULT_USER_PERMS[op]);
+      });
+      localStorage.setItem('spider_user_perms', JSON.stringify(merged));
+      return merged;
+    }
+
+    let userPerms = loadAndMigratePerms();
     let permConfig = JSON.parse(localStorage.getItem('spider_perm_config') || 'null') || structuredClone(DEFAULT_PERM_CONFIG);
     let lastConfirmedUser = localStorage.getItem('spider_current_user') || 'Tina';
+    if (lastConfirmedUser === '冠妤') {
+      lastConfirmedUser = '余佳臻';
+      localStorage.setItem('spider_current_user', '余佳臻');
+    }
 
     let supabaseClient = null;
     let allQuotes = [];
@@ -675,14 +696,14 @@
     function canEditRow(row) {
       const role = getCurrentRole();
       if (role === 'viewer') return false;
-      if (role === 'admin') return true;
+      if (role === 'admin' || role === 'assistant') return true;
       if (permConfig.salesEditOwnOnly) return (row.owner || '').includes(getCurrentUser());
       return true;
     }
     function canDeleteRow() {
       const role = getCurrentRole();
       if (role === 'admin') return true;
-      if (role === 'sales') return permConfig.salesCanDelete;
+      if (role === 'sales' || role === 'assistant') return permConfig.salesCanDelete;
       return false;
     }
 
@@ -696,6 +717,7 @@
 
       const badge = document.getElementById('currentRoleBadge');
       if (role === 'admin') badge.textContent = '👑 主管／管理員';
+      else if (role === 'assistant') badge.textContent = '📋 業務助理';
       else if (role === 'sales') badge.textContent = '💼 一般業務';
       else badge.textContent = '👁️ 研發／只讀';
 
@@ -736,6 +758,7 @@
           <select id="perm_role_${op}" class="px-2 py-1 border border-slate-300 rounded bg-white text-xs">
             <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>👑 主管／管理員</option>
             <option value="sales" ${p.role === 'sales' ? 'selected' : ''}>💼 一般業務</option>
+            <option value="assistant" ${p.role === 'assistant' ? 'selected' : ''}>📋 業務助理</option>
             <option value="viewer" ${p.role === 'viewer' ? 'selected' : ''}>👁️ 研發／只讀</option>
           </select>
           <input type="text" id="perm_pin_${op}" value="${p.pin || ''}" maxlength="8" placeholder="PIN (選填)" class="w-24 px-2 py-1 border border-slate-300 rounded text-xs" />
@@ -992,7 +1015,6 @@
       }
     }
 
-    // 行內即時更新（自動寫入 updated_at 與 updated_by）
     async function inlineUpdateField(id, field, value, el = null) {
       if (el && el.dataset.cancelled === '1') { el.dataset.cancelled = ''; return; }
       const row = allQuotes.find(q => q.id === id);
@@ -1020,7 +1042,6 @@
       await inlineUpdateField(id, 'next_follow_date', base.toISOString().slice(0, 10));
     }
 
-    // 表格內直接上傳檔案
     async function inlineUploadFiles(e, id, columnField) {
       const files = e.target.files;
       if (!files || !files.length) return;
@@ -1116,7 +1137,6 @@
                   <td class="py-2 px-2.5 text-center">
                     <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectRow('${r.id}', this.checked)" class="rounded text-indigo-600 cursor-pointer" />
                   </td>
-                  <!-- 試算表式直接編輯：項目摘要 + 對話泡泡 -->
                   <td class="py-2 px-2 min-w-[230px]">
                     <div class="flex items-center justify-between gap-1.5">
                       <div class="flex items-center flex-1 min-w-0">
@@ -1132,7 +1152,6 @@
                       </button>
                     </div>
                   </td>
-                  <!-- 試算表式直接編輯：客戶名稱 -->
                   <td class="py-2 px-2 min-w-[120px]">
                     <input type="text" ${disabledAttr} value="${escapeHtml(r.customer_name)}" data-orig="${escapeHtml(r.customer_name)}"
                       placeholder="客戶名稱"
@@ -1140,7 +1159,6 @@
                       onchange="inlineUpdateField('${r.id}', 'customer_name', this.value.trim(), this)"
                       class="sheet-input w-full font-semibold text-slate-800 text-xs" />
                   </td>
-                  <!-- 試算表式直接編輯：凌越報價單號 -->
                   ${visibleCols.col_quote_no ? `<td class="py-2 px-2 whitespace-nowrap">
                     <input type="text" ${disabledAttr} value="${escapeHtml(r.quote_no)}" data-orig="${escapeHtml(r.quote_no)}"
                       placeholder="待編單號"
@@ -1148,15 +1166,12 @@
                       onchange="inlineUpdateField('${r.id}', 'quote_no', this.value.trim(), this)"
                       class="sheet-input w-24 font-mono font-bold text-indigo-600 text-xs" />
                   </td>` : ''}
-                  <!-- 來源 / 產品線 -->
                   ${visibleCols.col_channel ? `<td class="py-2 px-2 whitespace-nowrap">
                     <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'channel', this.value)" class="sheet-input text-[11px] font-medium text-indigo-700 bg-indigo-50/70">
                       ${PRODUCT_CATEGORIES.map(c => `<option value="${c}" ${r.channel === c ? 'selected' : ''}>${c}</option>`).join('')}
                     </select>
                   </td>` : ''}
-                  <!-- 報價類別 (24 彩標) -->
                   ${visibleCols.col_quote_category ? `<td class="py-2 px-2 whitespace-nowrap">${getQuoteCatBadgeHtml(r.quote_category, r.id, editable)}</td>` : ''}
-                  <!-- 表格內直接上傳：客戶圖面 & 我方報價單 -->
                   ${visibleCols.col_files ? `<td class="py-2 px-2 whitespace-nowrap">
                     <div class="flex items-center gap-1.5">
                       <button onclick='openDrawer(${safeJson}, false)' class="px-1.5 py-0.5 rounded text-[11px] font-medium ${custFiles.length ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-400 hover:text-sky-700'}" title="檢視客戶圖面">📐${custFiles.length || ''}</button>
@@ -1165,15 +1180,12 @@
                       ${editable ? `<label title="直接上傳我方報價單" class="cursor-pointer px-1 py-0.5 rounded bg-indigo-50 hover:bg-indigo-200 text-indigo-700 text-[10px] font-bold">＋<input type="file" multiple accept=".pdf,.xlsx,.xls,.doc,.docx,.jpg,.png" onchange="inlineUploadFiles(event, '${r.id}', 'quote_files')" class="hidden" /></label>` : ''}
                     </div>
                   </td>` : ''}
-                  <!-- 最新溝通紀錄 -->
                   ${visibleCols.col_latest_comm ? `<td class="py-2 px-2 bg-slate-50/50">${latestCommHtml}</td>` : ''}
-                  <!-- 負責業務 -->
                   ${visibleCols.col_owner ? `<td class="py-2 px-2 whitespace-nowrap">
                     <select ${disabledAttr} onchange="inlineUpdateField('${r.id}', 'owner', this.value)" class="sheet-input text-xs text-slate-700">
                       ${ownerOpts.map(o => `<option value="${escapeHtml(o)}" ${r.owner === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
                     </select>
                   </td>` : ''}
-                  <!-- 報價金額 -->
                   ${visibleCols.col_amount ? `<td class="py-2 px-2 text-right whitespace-nowrap">
                     ${hideAmt
                       ? `<span class="font-mono text-slate-400">NT$ ***</span>`
@@ -1182,27 +1194,22 @@
                           onchange="inlineUpdateField('${r.id}', 'amount', Number(this.value) || 0, this)"
                           class="sheet-input w-24 text-right font-mono font-semibold text-slate-800 text-xs" />`}
                   </td>` : ''}
-                  <!-- 詢價日期 -->
                   ${visibleCols.col_inquiry_date ? `<td class="py-2 px-2 whitespace-nowrap">
                     <input type="date" ${disabledAttr} value="${r.inquiry_date || ''}" onchange="inlineUpdateField('${r.id}', 'inquiry_date', this.value)" class="sheet-input text-[11px] text-slate-600" />
                   </td>` : ''}
-                  <!-- 預估交期 -->
                   ${visibleCols.col_lead_time ? `<td class="py-2 px-2 whitespace-nowrap">
                     <input type="text" ${disabledAttr} value="${escapeHtml(r.lead_time)}" data-orig="${escapeHtml(r.lead_time)}"
                       placeholder="14 個工作天" onkeydown="handleCellKey(event, this)"
                       onchange="inlineUpdateField('${r.id}', 'lead_time', this.value.trim(), this)"
                       class="sheet-input w-24 text-[11px] text-slate-700" />
                   </td>` : ''}
-                  <!-- 下次追蹤日 -->
                   ${visibleCols.col_follow ? `<td class="py-2 px-2 whitespace-nowrap">
                     <div class="flex items-center gap-1">
                       <input type="date" ${disabledAttr} value="${r.next_follow_date || ''}" onchange="inlineUpdateField('${r.id}', 'next_follow_date', this.value)" class="px-1.5 py-0.5 text-[11px] border rounded ${overdue ? 'border-rose-300 bg-rose-50 text-rose-700 font-bold' : 'border-slate-200 text-slate-600'}" />
                       ${editable ? `<button onclick="inlinePlusThreeDays('${r.id}', '${r.next_follow_date || ''}')" title="一鍵順延 3 天" class="px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-[10px] font-bold">+3天</button>` : ''}
                     </div>
                   </td>` : ''}
-                  <!-- 最後更新人 & 時間 -->
                   ${visibleCols.col_updated ? `<td class="py-2 px-2 whitespace-nowrap">${renderLastUpdatedCell(r)}</td>` : ''}
-                  <!-- 操作 -->
                   <td class="py-2 px-2 text-right space-x-1 whitespace-nowrap">
                     ${editable ? `<button onclick='editQuote(${safeJson})' class="px-2 py-1 text-indigo-600 hover:bg-indigo-50 rounded">明細</button>` : ''}
                     ${deletable ? `<button onclick="deleteQuote('${r.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded">刪除</button>` : ''}
@@ -1254,7 +1261,6 @@
       }).join('');
     }
 
-    // 戰情儀表板 (對齊 Monday.com 風格)
     function renderDashboard() {
       const yearFilter = document.getElementById('dashYearFilter')?.value || 'ALL';
       const srcFilter = document.getElementById('dashSourceFilter')?.value || 'ALL';
@@ -1269,12 +1275,11 @@
 
       const funnelSvg = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/></svg>`;
 
-      // 第一排：5 位業務 詢價未報價 筆數
       const dashOwners = [
         { owner: '劉義春', title: '通產_春 詢價未報價' },
         { owner: '鍾政興', title: '通產_ASHIN 詢價未報價' },
         { owner: 'Eason',  title: '通產_EASON 詢價未報價' },
-        { owner: '冠妤',   title: '通產_HALEY 詢價未報價' },
+        { owner: '余佳臻', title: '通產_余佳臻 詢價未報價' },
         { owner: 'Tina',   title: '通產_TINA 詢價未報價' }
       ];
 
@@ -1292,7 +1297,6 @@
         </div>`;
       }).join('');
 
-      // 第二排：4 大核心追蹤與金額卡片
       const trackingList = scoped.filter(q => q.status === '已報價/追蹤中' || q.status === '主管審核/議價中');
       const trackingAmt = trackingList.reduce((s, q) => s + (Number(q.amount) || 0), 0);
       const wonAmt = scoped.filter(q => q.status === '已成交/轉訂單').reduce((s, q) => s + (Number(q.amount) || 0), 0);
@@ -1336,7 +1340,6 @@
           <div class="text-center py-3 text-3xl font-bold text-slate-500 font-mono">${fmtAmt(lostAmt)}</div>
         </div>`;
 
-      // 下方大卡片：潛在商機金額排名 (SVG Donut Chart + 右側兩欄圖例)
       const rankContainer = document.getElementById('opportunityRankContainer');
       const ranked = trackingList
         .filter(q => Number(q.amount) > 0)
@@ -1785,7 +1788,8 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      const savedUser = localStorage.getItem('spider_current_user');
+      let savedUser = localStorage.getItem('spider_current_user');
+      if (savedUser === '冠妤') savedUser = '余佳臻';
       if (savedUser && OPERATORS.includes(savedUser)) {
         document.getElementById('currentUserSelect').value = savedUser;
         lastConfirmedUser = savedUser;
