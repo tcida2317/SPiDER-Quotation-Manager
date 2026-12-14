@@ -115,7 +115,22 @@
         <button onclick="toggleSidebar()" id="headerMenuBtn" title="展開／收合左側選單" class="px-2.5 py-1.5 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">☰</button>
         <div class="text-sm text-slate-500">通產工業 / <span id="breadcrumbTitle" class="text-slate-800 font-semibold">客戶詢價追蹤 (雲端即時同步版)</span></div>
       </div>
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2.5 relative">
+        <!-- 🔔 簽核通知鈴鐺 -->
+        <div class="relative">
+          <button onclick="toggleNotifMenu()" class="relative px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-indigo-50 rounded-lg transition flex items-center gap-1.5">
+            <span>🔔</span><span>簽核通知</span>
+            <span id="notifBadgeCount" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full leading-none">0</span>
+          </button>
+          <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-xs text-slate-700">🔔 簽核與進度通知</span>
+              <button onclick="markAllNotifsRead()" class="text-[11px] text-indigo-600 hover:underline">全部標記已讀</button>
+            </div>
+            <div id="notifListBody" class="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </div>
+
         <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">🔄 重新整理</button>
         <button onclick="openConfigModal()" class="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition">⚙️ 系統設定</button>
       </div>
@@ -247,9 +262,10 @@
   <div id="detailDrawer" class="hidden fixed inset-y-0 right-0 w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 z-40 flex flex-col">
     <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <span id="drawerQuoteNo" class="font-bold text-base text-slate-800"></span>
           <span id="drawerStatusBadge" class="text-xs px-2 py-0.5 rounded-full font-medium"></span>
+          <span id="drawerApprovalBadge" class="hidden text-xs px-2 py-0.5 rounded-full font-semibold"></span>
         </div>
         <div id="drawerSubTitle" class="text-xs text-slate-500 mt-0.5"></div>
       </div>
@@ -257,6 +273,16 @@
     </div>
 
     <div class="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar text-sm">
+      <!-- 簽核動作列 -->
+      <div id="drawerApprovalActionBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="drawerApprovalHint" class="text-slate-600 font-medium"></div>
+        <div class="flex items-center gap-2">
+          <button id="btnSubmitApproval" onclick="submitForApproval()" class="hidden px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium">📤 送主管簽核</button>
+          <button id="btnApproveQuote" onclick="approveCurrentQuote()" class="hidden px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium">✅ 核准通過</button>
+          <button id="btnRejectQuote" onclick="rejectCurrentQuote()" class="hidden px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-medium">↩️ 退回修改</button>
+        </div>
+      </div>
+
       <div id="drawerChecklistBox" class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-1.5 text-xs">
         <div class="font-bold text-amber-800 flex items-center justify-between">
           <span>📋 報價資料完整度檢核</span>
@@ -306,7 +332,6 @@
         <div class="flex flex-wrap gap-1.5">
           <button onclick="insertCannedComm('已寄出報價單給客戶，預計3天後追蹤')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">已寄報價</button>
           <button onclick="insertCannedComm('客戶確認圖面與規格中')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">確認圖面</button>
-          <button onclick="insertCannedComm('客戶議價中，呈報主管審核')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">議價簽核</button>
           <button onclick="insertCannedComm('已電話追蹤，客戶預計本週決定')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">電話追蹤</button>
         </div>
         <div class="flex gap-2">
@@ -774,7 +799,191 @@
     }
 
     // ==========================================
-    // 4. 資料載入與儲存
+    // 4. 簽核狀態與通知鈴鐺
+    // ==========================================
+    function getApprovalInfo(row) {
+      const logs = Array.isArray(row.comm_logs) ? row.comm_logs : [];
+      const latestApp = logs.find(l => l.approval_action);
+      if (latestApp) {
+        if (latestApp.approval_action === 'approved') {
+          return { state: 'approved', label: '✅ 主管已核准', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+        if (latestApp.approval_action === 'rejected') {
+          return { state: 'rejected', label: '↩️ 退回修改', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+        if (latestApp.approval_action === 'submitted' && row.status === '主管審核/議價中') {
+          return { state: 'pending', label: '⏳ 待主管簽核', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+      }
+      if (row.status === '主管審核/議價中') {
+        return { state: 'pending', label: '⏳ 待主管簽核', by: row.owner || '', time: row.updated_at || '', log: null };
+      }
+      return null;
+    }
+
+    function getNotificationsForCurrentUser() {
+      if (!currentUser) return [];
+      const isAdmin = getCurrentRole() === 'admin';
+      const list = [];
+
+      allQuotes.forEach(q => {
+        const info = getApprovalInfo(q);
+        if (isAdmin && q.status === '主管審核/議價中') {
+          list.push({
+            id: q.id,
+            type: 'pending',
+            title: `🟣 待簽核：${q.customer_name || '未填客戶'}`,
+            sub: `${q.summary || ''} (${q.owner || '未指派'})`,
+            time: info?.time || q.updated_at,
+            quote: q
+          });
+        }
+        if (info && (info.state === 'approved' || info.state === 'rejected') && q.owner === currentUser) {
+          const readBy = Array.isArray(info.log?.read_by) ? info.log.read_by : [];
+          if (!readBy.includes(currentUser)) {
+            list.push({
+              id: q.id,
+              type: info.state,
+              title: `${info.state === 'approved' ? '✅ 主管已核准' : '↩️ 主管退回'}：${q.customer_name || '未填客戶'}`,
+              sub: `${info.by} · ${info.log?.text || ''}`,
+              time: info.time,
+              quote: q
+            });
+          }
+        }
+      });
+
+      return list;
+    }
+
+    function updateNotificationUI() {
+      const notifs = getNotificationsForCurrentUser();
+      const badge = document.getElementById('notifBadgeCount');
+      if (notifs.length > 0) {
+        badge.textContent = notifs.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const body = document.getElementById('notifListBody');
+      if (notifs.length === 0) {
+        body.innerHTML = '<div class="p-6 text-center text-slate-400">目前沒有未讀的簽核通知</div>';
+        return;
+      }
+
+      body.innerHTML = notifs.map(n => `
+        <div onclick="openNotifQuote('${n.id}', '${n.type}')" class="p-3 hover:bg-indigo-50/60 cursor-pointer transition">
+          <div class="font-bold text-slate-800 flex items-center justify-between">
+            <span>${escapeHtml(n.title)}</span>
+            <span class="text-[10px] text-slate-400">${formatShortTime(n.time)}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 truncate">${escapeHtml(n.sub)}</div>
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifMenu() {
+      document.getElementById('notifDropdown').classList.toggle('hidden');
+    }
+
+    async function openNotifQuote(quoteId, type) {
+      document.getElementById('notifDropdown').classList.add('hidden');
+      if (type === 'approved' || type === 'rejected') {
+        await markQuoteNotifRead(quoteId);
+      }
+      openDrawer(quoteId);
+    }
+
+    async function markQuoteNotifRead(quoteId) {
+      const row = allQuotes.find(q => q.id === quoteId);
+      if (!row || !Array.isArray(row.comm_logs)) return;
+      let changed = false;
+      const newLogs = row.comm_logs.map(l => {
+        if (l.approval_action === 'approved' || l.approval_action === 'rejected') {
+          const rb = Array.isArray(l.read_by) ? [...l.read_by] : [];
+          if (!rb.includes(currentUser)) {
+            rb.push(currentUser);
+            changed = true;
+            return { ...l, read_by: rb };
+          }
+        }
+        return l;
+      });
+      if (changed) {
+        row.comm_logs = newLogs;
+        await sb.from('quotations').update({ comm_logs: newLogs }).eq('id', quoteId);
+        updateNotificationUI();
+      }
+    }
+
+    async function markAllNotifsRead() {
+      const notifs = getNotificationsForCurrentUser().filter(n => n.type === 'approved' || n.type === 'rejected');
+      for (const n of notifs) {
+        await markQuoteNotifRead(n.id);
+      }
+      showToast('已將通知標記為已讀');
+    }
+
+    async function submitForApproval() {
+      if (!activeDrawerId) return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row || !canEditRow(row)) return;
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: '已送出報價單請求主管簽核確認',
+        time: new Date().toISOString(),
+        approval_action: 'submitted'
+      });
+      await updateQuoteField(activeDrawerId, { status: '主管審核/議價中', comm_logs: logs });
+      showToast('📤 已送出主管簽核');
+      renderBoard();
+    }
+
+    async function approveCurrentQuote() {
+      if (!activeDrawerId || getCurrentRole() !== 'admin') return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row) return;
+      const note = prompt('核准備註（可留空直接按確定）：', '') ?? null;
+      if (note === null) return;
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: '✅ 主管已核准' + (note.trim() ? `：${note.trim()}` : '（同意報價）'),
+        time: new Date().toISOString(),
+        approval_action: 'approved',
+        read_by: [currentUser]
+      });
+      await updateQuoteField(activeDrawerId, { status: '已報價/追蹤中', comm_logs: logs });
+      showToast('✅ 已核准，案件已自動移至「已報價/追蹤中」');
+      renderBoard();
+    }
+
+    async function rejectCurrentQuote() {
+      if (!activeDrawerId || getCurrentRole() !== 'admin') return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row) return;
+      const reason = prompt('請輸入退回修改原因：');
+      if (!reason || !reason.trim()) return showToast('請輸入退回原因');
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: `↩️ 退回修改：${reason.trim()}`,
+        time: new Date().toISOString(),
+        approval_action: 'rejected',
+        read_by: [currentUser]
+      });
+      await updateQuoteField(activeDrawerId, { status: '新詢價/評估中', comm_logs: logs });
+      showToast('↩️ 已退回至「新詢價/評估中」並通知業務');
+      renderBoard();
+    }
+
+    // ==========================================
+    // 5. 資料載入與儲存
     // ==========================================
     async function loadAllData() {
       const badge = document.getElementById('dbStatusBadge');
@@ -822,6 +1031,7 @@
       } else {
         updateCustomerDatalist();
         updateOverdueBadge();
+        updateNotificationUI();
         if (activeDrawerId === id) renderDrawerContent(row);
         if (patch.status || patch.owner || patch.quote_category || patch.priority || patch.amount !== undefined || patch.currency || patch.next_follow_date) {
           renderAllViews();
@@ -878,10 +1088,11 @@
     }
 
     // ==========================================
-    // 5. 介面初始化 & 渲染
+    // 6. 介面初始化 & 渲染
     // ==========================================
     function renderAllViews() {
       updateOverdueBadge();
+      updateNotificationUI();
       if (currentTab === 'board') renderBoard();
       if (currentTab === 'dashboard') renderDashboard();
       if (currentTab === 'customers') renderCustomers();
@@ -1052,7 +1263,7 @@
                     <th class="px-2.5 py-3 font-bold min-w-[200px]">品項 / 規格摘要</th>
                     <th class="col_inquiry_date px-2.5 py-3 font-bold min-w-[140px]">詢價日期</th>
                     <th class="col_updated px-2.5 py-3 font-bold min-w-[125px]">最後更新</th>
-                    <th class="px-2.5 py-3 font-bold min-w-[145px]">案件狀態</th>
+                    <th class="px-2.5 py-3 font-bold min-w-[160px]">案件狀態 / 簽核</th>
                     <th class="px-2.5 py-3 font-bold min-w-[85px]">急迫度</th>
                     <th class="col_quote_no px-2.5 py-3 font-bold min-w-[125px]">凌越報價單號</th>
                     <th class="col_channel px-2.5 py-3 font-bold min-w-[130px]">事業體來源</th>
@@ -1099,6 +1310,15 @@
       const qFiles = Array.isArray(r.quote_files) ? r.quote_files : [];
       const curNorm = normalizeCurrency(r.currency);
 
+      const appInfo = getApprovalInfo(r);
+      let appPill = '';
+      if (appInfo) {
+        const cls = appInfo.state === 'approved'
+          ? 'bg-emerald-100 text-emerald-700'
+          : (appInfo.state === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-700');
+        appPill = `<div onclick="openDrawer('${r.id}')" title="${escapeHtml(appInfo.by)} · ${formatShortTime(appInfo.time)}" class="mt-1 inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${cls}">${appInfo.label}${appInfo.state === 'approved' && appInfo.by ? ` (${escapeHtml(appInfo.by)})` : ''}</div>`;
+      }
+
       const priColor = r.priority === '特急' ? 'text-rose-600 font-bold' : (r.priority === '急件' ? 'text-amber-600 font-semibold' : 'text-slate-700');
 
       return `
@@ -1122,6 +1342,7 @@
             <select ${dis} onchange="updateQuoteField('${r.id}', {status: this.value})" class="cell-input font-medium text-slate-800">
               ${STATUS_GROUPS.map(g => `<option value="${g.key}" ${r.status === g.key ? 'selected' : ''}>${g.key}</option>`).join('')}
             </select>
+            ${appPill}
           </td>
           <td class="px-2 py-2">
             <select ${dis} onchange="updateQuoteField('${r.id}', {priority: this.value})" class="cell-input ${priColor}">
@@ -1270,7 +1491,7 @@
     }
 
     // ==========================================
-    // 6. 檔案上傳 (拖曳 / 選檔 / Ctrl+V 截圖)
+    // 7. 檔案上傳 (拖曳 / 選檔 / Ctrl+V 截圖)
     // ==========================================
     async function handleCellDrop(e, quoteId, kind) {
       e.preventDefault();
@@ -1341,7 +1562,7 @@
     }
 
     // ==========================================
-    // 7. 右側抽屜 (明細、歷史比對、防漏、溝通紀錄)
+    // 8. 右側抽屜 (明細、簽核、歷史比對、防漏、溝通紀錄)
     // ==========================================
     function openDrawer(id) {
       const row = allQuotes.find(q => q.id === id);
@@ -1360,6 +1581,29 @@
       document.getElementById('drawerStatusBadge').textContent = r.status;
       document.getElementById('drawerStatusBadge').className = 'text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700';
       document.getElementById('drawerSubTitle').textContent = `${r.customer_name || '未填客戶'} ｜ ${r.summary || ''} ｜ 負責：${r.owner || '未指派'}`;
+
+      // 簽核狀態徽章與按鈕
+      const appInfo = getApprovalInfo(r);
+      const appBadge = document.getElementById('drawerApprovalBadge');
+      const hintEl = document.getElementById('drawerApprovalHint');
+      if (appInfo) {
+        appBadge.classList.remove('hidden');
+        appBadge.textContent = `${appInfo.label}${appInfo.by ? ' · ' + appInfo.by : ''}`;
+        appBadge.className = 'text-xs px-2.5 py-0.5 rounded-full font-semibold ' + (
+          appInfo.state === 'approved' ? 'bg-emerald-100 text-emerald-700' :
+          (appInfo.state === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-700')
+        );
+        hintEl.textContent = `${appInfo.label}（${appInfo.by || '-'} ${formatShortTime(appInfo.time)}）`;
+      } else {
+        appBadge.classList.add('hidden');
+        hintEl.textContent = '尚未送出主管簽核';
+      }
+
+      const isAdmin = getCurrentRole() === 'admin';
+      const editable = canEditRow(r);
+      document.getElementById('btnSubmitApproval').classList.toggle('hidden', !editable || r.status === '主管審核/議價中');
+      document.getElementById('btnApproveQuote').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btnRejectQuote').classList.toggle('hidden', !isAdmin);
 
       const checks = [
         { label: '客戶名稱', ok: !!r.customer_name },
@@ -1383,7 +1627,7 @@
         return arr.map((f, idx) => `
           <div class="flex items-center justify-between bg-white px-2 py-1 rounded border border-slate-200">
             <a href="${f.url}" target="_blank" class="text-indigo-600 hover:underline truncate max-w-[160px]">📎 ${escapeHtml(f.name)}</a>
-            ${canEditRow(r) ? `<button onclick="removeDrawerFile('${r.id}', '${kind}', ${idx})" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>` : ''}
+            ${editable ? `<button onclick="removeDrawerFile('${r.id}', '${kind}', ${idx})" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>` : ''}
           </div>
         `).join('');
       };
@@ -1419,7 +1663,7 @@
         `).join('');
 
       document.getElementById('drawerNotesInput').value = r.notes || '';
-      document.getElementById('drawerNotesInput').disabled = !canEditRow(r);
+      document.getElementById('drawerNotesInput').disabled = !editable;
 
       const logs = Array.isArray(r.comm_logs) ? r.comm_logs : [];
       document.getElementById('drawerCommList').innerHTML = logs.length === 0
@@ -1495,7 +1739,7 @@
     }
 
     // ==========================================
-    // 8. 新增視窗 Modal
+    // 9. 新增視窗 Modal
     // ==========================================
     function openQuoteModal() {
       if (getCurrentRole() === 'viewer') {
@@ -1551,7 +1795,7 @@
     }
 
     // ==========================================
-    // 9. 戰情儀表板 & 客戶戰績
+    // 10. 戰情儀表板 & 客戶戰績
     // ==========================================
     function initDashYearSelect() {
       const sel = document.getElementById('dashYearSelect');
@@ -1716,7 +1960,7 @@
     }
 
     // ==========================================
-    // 10. 系統設定 (自訂人員/密碼/權限/匯率) & 改密碼
+    // 11. 系統設定 (自訂人員/密碼/權限/匯率) & 改密碼
     // ==========================================
     let draftOperators = [];
     let draftPerms = {};
@@ -1861,7 +2105,7 @@
     }
 
     // ==========================================
-    // 11. CSV 匯出 & 工具函式
+    // 12. CSV 匯出 & 工具函式
     // ==========================================
     function exportFilteredToCSV() {
       const rows = getFilteredQuotes();
