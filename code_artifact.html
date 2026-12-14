@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通產工業｜詢報價管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+    body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f4f6f9; }
+    .monday-shadow { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .cell-input { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; width: 100%; font-size: 14px; line-height: 1.4; transition: all 0.15s; }
+    .cell-input:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+    .cell-input:focus { outline: none; border-color: #6366f1; background: #ffffff; box-shadow: 0 0 0 2px rgba(99,102,241,0.15); }
+    .drop-active { outline: 2px dashed #6366f1 !important; background-color: #eef2ff !important; }
+  </style>
+</head>
+<body class="text-slate-800 h-screen flex overflow-hidden">
+
+  <!-- 登入鎖定畫面 (未登入時顯示) -->
+  <div id="loginOverlay" class="fixed inset-0 z-50 bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-[#1e2337] text-white px-6 py-5 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-lg shadow">S</div>
+        <div>
+          <h2 class="font-bold text-base tracking-wide">通產工業｜詢報價管理系統</h2>
+          <p class="text-xs text-slate-300 mt-0.5">請選擇您的帳號並輸入密碼登入</p>
+        </div>
+      </div>
+      <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+        <div id="loginSyncHint" class="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
+          <span>🟡 正在同步雲端人員與帳號設定...</span>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">選擇使用者</label>
+          <select id="loginUserSelect" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 bg-white">
+            <option value="">-- 請選擇您的姓名 --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">登入密碼</label>
+          <input type="password" id="loginPasswordInput" required placeholder="請輸入密碼（初始預設 1234）" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500" />
+          <div class="text-xs text-slate-400 mt-1">首次使用預設密碼為 <code class="bg-slate-100 px-1 rounded text-slate-600">1234</code>，登入後可隨時修改</div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input type="checkbox" id="loginRememberCheck" checked class="rounded text-indigo-600" />
+          <span>記住此電腦的登入狀態（共用電腦請勿勾選）</span>
+        </label>
+
+        <div id="loginErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+
+        <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow transition">
+          🔐 登入系統
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 左側邊欄 (可縮合) -->
+  <aside id="mainSidebar" class="w-60 bg-[#1e2337] text-white flex flex-col flex-shrink-0 select-none transition-all duration-200 overflow-hidden">
+    <div class="p-4 border-b border-slate-700/80 flex items-center justify-between gap-2 min-w-[240px]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">S</div>
+        <div>
+          <div class="font-bold text-sm tracking-wide leading-snug">通產工業｜詢報價</div>
+          <div id="dbStatusBadge" class="text-[11px] text-amber-300 mt-0.5 flex items-center gap-1"><span>🟡 連線檢查中...</span></div>
+        </div>
+      </div>
+      <button onclick="toggleSidebar()" title="收合側邊欄" class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition text-xs">◀</button>
+    </div>
+
+    <nav class="p-3 flex-1 space-y-1 text-sm min-w-[240px]">
+      <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">核心工作台</div>
+      <button onclick="switchTab('board')" id="nav-board" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg bg-indigo-600 text-white font-medium transition">
+        <span class="flex items-center gap-2.5"><span>📋</span><span>詢報價主看板</span></span>
+        <span id="overdueNavBadge" class="hidden text-[11px] bg-rose-500 text-white px-1.5 py-0.5 rounded-full font-bold">0</span>
+      </button>
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">
+        <span>📊</span><span>戰情儀表板</span>
+      </button>
+      <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">
+        <span>🏢</span><span>客戶年度戰績</span>
+      </button>
+    </nav>
+
+    <!-- 左下角登入者資訊與切換 -->
+    <div class="p-3 border-t border-slate-700/80 text-xs text-slate-300 space-y-2 min-w-[240px]">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[11px] text-slate-400">目前登入人員</div>
+          <div class="font-bold text-white text-sm flex items-center gap-1.5 mt-0.5">
+            <span id="currentUserDisplay">尚未登入</span>
+            <span id="currentRoleBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 font-normal"></span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openChangePasswordModal()" class="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs transition text-center">🔑 改密碼</button>
+        <button onclick="logoutUser()" class="flex-1 py-1.5 px-2 bg-rose-600/80 hover:bg-rose-600 text-white rounded-lg text-xs transition text-center">🚪 登出切換</button>
+      </div>
+      <div class="text-[11px] text-slate-500">SPiDER 雲端即時同步版</div>
+    </div>
+  </aside>
+
+  <!-- 右側主內容區 -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+    <header class="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" id="headerMenuBtn" title="展開／收合左側選單" class="px-2.5 py-1.5 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">☰</button>
+        <div class="text-sm text-slate-500">通產工業 / <span id="breadcrumbTitle" class="text-slate-800 font-semibold">客戶詢價追蹤 (雲端即時同步版)</span></div>
+      </div>
+      <div class="flex items-center gap-2.5 relative">
+        <!-- 🔔 簽核通知鈴鐺 -->
+        <div class="relative">
+          <button onclick="toggleNotifMenu()" class="relative px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-indigo-50 rounded-lg transition flex items-center gap-1.5">
+            <span>🔔</span><span>簽核通知</span>
+            <span id="notifBadgeCount" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full leading-none">0</span>
+          </button>
+          <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-xs text-slate-700">🔔 簽核與進度通知</span>
+              <button onclick="markAllNotifsRead()" class="text-[11px] text-indigo-600 hover:underline">全部標記已讀</button>
+            </div>
+            <div id="notifListBody" class="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </div>
+
+        <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">🔄 重新整理</button>
+        <button onclick="openConfigModal()" class="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition">⚙️ 系統設定</button>
+      </div>
+    </header>
+
+    <!-- 視圖 1：詢報價主看板 -->
+    <main id="view-board" class="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-4 pb-20">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h1 class="text-xl font-bold text-slate-800">客戶詢價追蹤</h1>
+          <button onclick="openQuoteModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg shadow-sm transition">＋ 開視窗新增</button>
+          <span class="text-xs text-slate-400 hidden lg:inline">💡 可直接點擊格子打字編輯，或於群組底部列按 Enter 新增、拖曳圖面／報價單上傳</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 relative">
+          <select id="categoryFilterSelect" onchange="renderBoard()" class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 font-medium text-slate-700"></select>
+          <input type="text" id="searchInput" oninput="renderBoard()" placeholder="搜尋單號 / 客戶 / 業務 / 品項..." class="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg w-52 focus:outline-none focus:border-indigo-500" />
+
+          <div class="relative">
+            <button onclick="toggleColMenu()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition flex items-center gap-1">
+              <span>👁️</span><span>顯示欄位</span>
+            </button>
+            <div id="colMenuDropdown" class="hidden absolute right-0 mt-1.5 w-48 bg-white rounded-xl shadow-xl border border-slate-200 p-3 z-30 text-xs space-y-2">
+              <div class="font-bold text-slate-700 border-b border-slate-100 pb-1.5">自訂顯示欄位</div>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_inquiry_date', this.checked)" class="rounded text-indigo-600"><span>詢價日期</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_updated', this.checked)" class="rounded text-indigo-600"><span>最後更新</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_quote_no', this.checked)" class="rounded text-indigo-600"><span>凌越報價單號</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_channel', this.checked)" class="rounded text-indigo-600"><span>事業體來源</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_category', this.checked)" class="rounded text-indigo-600"><span>報價分類</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_files', this.checked)" class="rounded text-indigo-600"><span>圖面 / 報價單</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_latest_comm', this.checked)" class="rounded text-indigo-600"><span>溝通紀錄</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_owner', this.checked)" class="rounded text-indigo-600"><span>負責業務</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_amount', this.checked)" class="rounded text-indigo-600"><span>幣別與金額</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_lead_time', this.checked)" class="rounded text-indigo-600"><span>預估交期</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleColumn('col_follow', this.checked)" class="rounded text-indigo-600"><span>下次追蹤日</span></label>
+            </div>
+          </div>
+
+          <button onclick="exportFilteredToCSV()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition">📥 匯出 Excel</button>
+        </div>
+      </div>
+
+      <!-- 多視角快篩膠囊 + 事業體篩選列 -->
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs monday-shadow">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-400 px-1.5">⚡ 快速視角：</span>
+          <button onclick="setQuickView('ALL')" data-qv="ALL" class="qv-btn px-3 py-1.5 rounded-full bg-slate-800 text-white font-semibold">全部案件</button>
+          <button onclick="setQuickView('MINE')" data-qv="MINE" class="qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50">👤 只看我的案件</button>
+          <button onclick="setQuickView('OVERDUE')" data-qv="OVERDUE" class="qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-rose-50">🔴 已逾期追蹤</button>
+          <button onclick="setQuickView('NEED_QUOTE_FILE')" data-qv="NEED_QUOTE_FILE" class="qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-amber-50">📄 待補報價單</button>
+          <button onclick="setQuickView('URGENT')" data-qv="URGENT" class="qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-amber-50">🔥 特急・急件</button>
+          <button onclick="setQuickView('APPROVAL')" data-qv="APPROVAL" class="qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-purple-50">🟣 待主管簽核</button>
+        </div>
+
+        <div id="channelFilters" class="flex flex-wrap items-center gap-1 border-t md:border-t-0 pt-1.5 md:pt-0 border-slate-100"></div>
+      </div>
+
+      <!-- 外部篩選提示條 -->
+      <div id="externalFilterBanner" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-800 px-4 py-2 rounded-xl text-xs flex items-center justify-between">
+        <span id="externalFilterText"></span>
+        <button onclick="clearExternalFilter()" class="px-2 py-0.5 bg-white border border-indigo-200 rounded hover:bg-indigo-100 font-medium">清除篩選</button>
+      </div>
+
+      <!-- 看板群組容器 -->
+      <div id="boardGroupsContainer" class="space-y-5"></div>
+    </main>
+
+    <!-- 視圖 2：戰情儀表板 -->
+    <main id="view-dashboard" class="hidden flex-1 overflow-y-auto p-6 custom-scrollbar space-y-5 pb-20">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-800">戰情儀表板</h1>
+          <p class="text-xs text-slate-500 mt-0.5">金額已自動依匯率換算為台幣（NTD）統計；點擊個人卡片漏斗可立即跳轉篩選</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-slate-500">統計年度：</span>
+          <select id="dashYearSelect" onchange="renderDashboard()" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-medium"></select>
+        </div>
+      </div>
+
+      <div id="dashRow1" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      <div id="dashRow2" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 monday-shadow">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">潛在商機金額排名（Top 10）</h2>
+            <p class="text-xs text-slate-400 mt-0.5">涵蓋「主管審核中」、「已報價/追蹤中」與「議價中」案件（依台幣折算排序，點擊項目可開啟明細）</p>
+          </div>
+          <div id="donutTotalBadge" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg"></div>
+        </div>
+        <div id="dashDonutContainer" class="flex flex-col lg:flex-row items-center gap-8"></div>
+      </div>
+    </main>
+
+    <!-- 視圖 3：客戶年度戰績 -->
+    <main id="view-customers" class="hidden flex-1 overflow-y-auto p-6 custom-scrollbar space-y-4 pb-20">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-800">客戶年度戰績總覽</h1>
+          <p class="text-xs text-slate-500 mt-0.5">依客戶彙整詢價次數、已成交筆數、成交金額（台幣折算）與成交率</p>
+        </div>
+        <input type="text" id="custSearchInput" oninput="renderCustomers()" placeholder="搜尋客戶名稱..." class="px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg w-56 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden monday-shadow">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 text-xs">
+            <tr>
+              <th class="px-4 py-3 font-bold">客戶名稱</th>
+              <th class="px-4 py-3 font-bold text-right">總詢價筆數</th>
+              <th class="px-4 py-3 font-bold text-right">已成交筆數</th>
+              <th class="px-4 py-3 font-bold text-right">成交率</th>
+              <th class="px-4 py-3 font-bold text-right">累積成交金額 (NTD)</th>
+              <th class="px-4 py-3 font-bold text-right">追蹤中商機 (NTD)</th>
+              <th class="px-4 py-3 font-bold">最近詢價日</th>
+              <th class="px-4 py-3 font-bold text-center">操作</th>
+            </tr>
+          </thead>
+          <tbody id="customersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- 客戶自動補全 Datalist -->
+  <datalist id="customerDatalist"></datalist>
+
+  <!-- 右側案件明細抽屜遮罩（點擊空白處關閉） -->
+  <div id="drawerBackdrop" onclick="closeDrawer()" class="hidden fixed inset-0 bg-slate-900/20 z-30"></div>
+
+  <!-- 右側案件明細抽屜 -->
+  <div id="detailDrawer" class="hidden fixed inset-y-0 right-0 w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 z-40 flex flex-col">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="drawerQuoteNo" class="font-bold text-base text-slate-800"></span>
+          <span id="drawerStatusBadge" class="text-xs px-2 py-0.5 rounded-full font-medium"></span>
+          <span id="drawerApprovalBadge" class="hidden text-xs px-2 py-0.5 rounded-full font-semibold"></span>
+        </div>
+        <div id="drawerSubTitle" class="text-xs text-slate-500 mt-0.5"></div>
+      </div>
+      <button onclick="closeDrawer()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200 transition">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar text-sm">
+      <!-- 簽核動作列 -->
+      <div id="drawerApprovalActionBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="drawerApprovalHint" class="text-slate-600 font-medium"></div>
+        <div class="flex items-center gap-2">
+          <button id="btnSubmitApproval" onclick="submitForApproval()" class="hidden px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium">📤 送主管簽核</button>
+          <button id="btnApproveQuote" onclick="approveCurrentQuote()" class="hidden px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium">✅ 核准通過</button>
+          <button id="btnRejectQuote" onclick="rejectCurrentQuote()" class="hidden px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-medium">↩️ 退回修改</button>
+          <button id="btnSendQuoteMail" onclick="sendQuoteEmail()" class="hidden px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-medium shadow-sm">📧 寄出報價單 (Mail)</button>
+        </div>
+      </div>
+
+      <div id="drawerChecklistBox" class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-1.5 text-xs">
+        <div class="font-bold text-amber-800 flex items-center justify-between">
+          <span>📋 報價資料完整度檢核</span>
+          <span id="drawerChecklistScore"></span>
+        </div>
+        <div id="drawerChecklistItems" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div id="drawerCustDrop" class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700">📐 客戶圖面 / 需求檔</span>
+            <label class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded cursor-pointer font-medium">
+              ＋ 上傳
+              <input type="file" multiple class="hidden" onchange="handleDrawerFileUpload(this.files, 'customer')" />
+            </label>
+          </div>
+          <div id="drawerCustFiles" class="space-y-1"></div>
+          <div class="text-[11px] text-slate-400">支援拖曳檔案至此，或按 Ctrl+V 貼上截圖</div>
+        </div>
+
+        <div id="drawerQuoteDrop" class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700">📄 正式報價單 (候補可)</span>
+            <label class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded cursor-pointer font-medium">
+              ＋ 上傳
+              <input type="file" multiple class="hidden" onchange="handleDrawerFileUpload(this.files, 'quote')" />
+            </label>
+          </div>
+          <div id="drawerQuoteFiles" class="space-y-1"></div>
+          <div class="text-[11px] text-slate-400">支援拖曳檔案至此，或按 Ctrl+V 貼上截圖</div>
+        </div>
+      </div>
+
+      <div class="border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+        <div class="font-bold text-slate-700">🔍 同客戶／同類別歷史報價參考</div>
+        <div id="drawerHistoryBox" class="space-y-1.5 text-slate-600"></div>
+      </div>
+
+      <div class="space-y-1.5 text-xs">
+        <label class="font-bold text-slate-700 block">📝 內部備註 / 技術評估說明</label>
+        <textarea id="drawerNotesInput" rows="3" onblur="saveDrawerNotes()" placeholder="輸入備註，離開輸入框自動存檔..." class="w-full p-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 text-sm"></textarea>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="font-bold text-slate-700">💬 溝通與追蹤紀錄</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="insertCannedComm('已寄出報價單給客戶，預計3天後追蹤')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">已寄報價</button>
+          <button onclick="insertCannedComm('客戶確認圖面與規格中')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">確認圖面</button>
+          <button onclick="insertCannedComm('已電話追蹤，客戶預計本週決定')" class="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-600 rounded-lg">電話追蹤</button>
+        </div>
+        <div class="flex gap-2">
+          <select id="commChannelSelect" class="px-2 py-1.5 border border-slate-200 rounded-lg bg-white">
+            <option value="LINE">LINE</option>
+            <option value="電話">電話</option>
+            <option value="Email">Email</option>
+            <option value="面談">面談</option>
+            <option value="內部">內部</option>
+          </select>
+          <input type="text" id="commTextInput" onkeydown="if(event.key==='Enter') addCommLog()" placeholder="輸入溝通重點並按 Enter..." class="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 text-sm" />
+          <button onclick="addCommLog()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">送出</button>
+        </div>
+        <div id="drawerCommList" class="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar"></div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 flex justify-between items-center text-xs">
+        <span id="drawerLastUpdated" class="text-slate-400"></span>
+        <button id="drawerDeleteBtn" onclick="deleteCurrentQuote()" class="px-3 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg font-medium">🗑️ 刪除此案件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開視窗新增詢價 Modal -->
+  <div id="quoteModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4 text-sm">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-800">新增詢價案件</h3>
+        <button onclick="closeQuoteModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">客戶名稱 *</label>
+          <input type="text" id="mCustomer" list="customerDatalist" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="輸入或選擇客戶" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">聯絡窗口</label>
+          <input type="text" id="mContact" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">事業體來源</label>
+          <select id="mChannel" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">報價分類</label>
+          <select id="mCategory" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">負責業務</label>
+          <select id="mOwner" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">急迫度</label>
+          <select id="mPriority" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm">
+            <option value="一般">一般</option>
+            <option value="急件">急件</option>
+            <option value="特急">特急</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="block font-semibold text-slate-600 mb-1">品項 / 規格摘要 *</label>
+          <input type="text" id="mSummary" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="例：Φ65免對內模一組" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">凌越報價單號</label>
+          <input type="text" id="mQuoteNo" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="可後補" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">詢價日期</label>
+          <input type="date" id="mInquiryDate" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 text-xs">
+        <button onclick="closeQuoteModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium">取消</button>
+        <button onclick="submitQuoteModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">建立案件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改個人密碼 Modal -->
+  <div id="changePwdModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">🔑 修改我的登入密碼</h3>
+        <button onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">舊密碼</label>
+          <input type="password" id="oldPwdInput" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">新密碼</label>
+          <input type="password" id="newPwdInput" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" placeholder="至少 4 碼" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">確認新密碼</label>
+          <input type="password" id="confirmPwdInput" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeChangePasswordModal()" class="px-3 py-1.5 bg-slate-100 rounded-lg">取消</button>
+        <button onclick="submitChangePassword()" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-medium">儲存新密碼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系統設定 Modal -->
+  <div id="configModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col text-xs">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">⚙️ 系統設定（雲端同步）</h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+        <div id="nonAdminWarning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl">
+          ⚠️ 您目前為非管理員角色，僅可檢視設定。如需調整人員名單、權限或匯率，請由主管（admin）帳號登入修改。
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <h4 class="font-bold text-sm text-slate-800">👥 人員、帳號密碼與角色管理</h4>
+            <p class="text-[11px] text-slate-500">可自由新增、刪除操作人員，並設定各自登入密碼與角色權限</p>
+          </div>
+
+          <div id="addOperatorBox" class="flex flex-wrap items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <input type="text" id="newOpName" placeholder="人員姓名（例：王小明）" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white flex-1 min-w-[120px] text-sm" />
+            <select id="newOpRole" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-sm">
+              <option value="sales">一般業務</option>
+              <option value="assistant">業務助理</option>
+              <option value="admin">主管／管理員</option>
+              <option value="viewer">研發／只讀</option>
+            </select>
+            <input type="text" id="newOpPwd" value="1234" placeholder="初始密碼" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white w-28 text-sm" />
+            <button onclick="addOperatorRow()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">＋ 新增人員</button>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2 font-semibold">姓名</th>
+                  <th class="px-3 py-2 font-semibold">角色權限</th>
+                  <th class="px-3 py-2 font-semibold">登入密碼</th>
+                  <th class="px-3 py-2 font-semibold text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="permTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-2 border-t border-slate-200 pt-4">
+          <h4 class="font-bold text-sm text-slate-800">🔐 權限控管規則</h4>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="cfgSalesEditOwnOnly" class="rounded text-indigo-600" />
+            <span>一般業務僅可編輯自己負責的案件（業務助理與主管可編輯全部）</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="cfgOnlyAdminDelete" class="rounded text-indigo-600" />
+            <span>僅主管／管理員可刪除案件</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="cfgViewerHideAmt" class="rounded text-indigo-600" />
+            <span>「研發／只讀」人員隱藏報價金額</span>
+          </label>
+        </div>
+
+        <div class="space-y-2 border-t border-slate-200 pt-4">
+          <h4 class="font-bold text-sm text-slate-800">💱 外幣折算台幣匯率（用於戰情儀表板統計）</h4>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-slate-600 mb-1">USD → NTD</label>
+              <input type="number" step="0.1" id="cfgFxUsd" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-slate-600 mb-1">EUR → NTD</label>
+              <input type="number" step="0.1" id="cfgFxEur" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-slate-600 mb-1">RMB → NTD</label>
+              <input type="number" step="0.1" id="cfgFxRmb" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50 rounded-b-2xl">
+        <button onclick="closeConfigModal()" class="px-4 py-2 bg-white border border-slate-200 rounded-lg font-medium">關閉</button>
+        <button id="saveConfigBtn" onclick="saveConfigModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">💾 儲存並雲端同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    // ==========================================
+    // 1. Supabase 初始化與常數定義
+    // ==========================================
+    const SUPABASE_URL = 'https://zwhxuzqkggeitzoigvms.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_FxuH1A7wW0VJ5MFJuWpWEQ_jPSjKDly';
+    const STORAGE_BUCKET = 'quote-files';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const STATUS_GROUPS = [
+      { key: '新詢價/評估中', color: '#579bfc', bg: 'bg-blue-50', border: 'border-l-blue-500' },
+      { key: '主管審核中', color: '#a25ddc', bg: 'bg-purple-50', border: 'border-l-purple-500' },
+      { key: '已報價/追蹤中', color: '#fdab3d', bg: 'bg-amber-50', border: 'border-l-amber-500' },
+      { key: '議價中', color: '#ec4899', bg: 'bg-pink-50', border: 'border-l-pink-500' },
+      { key: '已成交/轉訂單', color: '#00c875', bg: 'bg-emerald-50', border: 'border-l-emerald-500' },
+      { key: '未成交/結案', color: '#e2445c', bg: 'bg-rose-50', border: 'border-l-rose-500' }
+    ];
+
+    function normalizeStatus(s) {
+      if (s === '主管審核/議價中') return '主管審核中';
+      return s || '新詢價/評估中';
+    }
+
+    const SOURCES = ['通產-國內', '通產-國外', '格智工業', '拋光蝸牛', '貓頭鷹智能櫃', '一申全球'];
+    const CURRENCIES = ['NTD', 'USD', 'EUR', 'RMB'];
+    const PRIORITIES = ['一般', '急件', '特急'];
+
+    const QUOTE_CATEGORIES = [
+      { name: '機頭', color: '#00c875' },
+      { name: '押周-法蘭', color: '#9cd326' },
+      { name: '貿易-網目', color: '#cab641' },
+      { name: '其他', color: '#ffcb00' },
+      { name: '傳統內模', color: '#fdab3d' },
+      { name: '維修類', color: '#ff642e' },
+      { name: '押周-模套', color: '#e2445c' },
+      { name: '押出-鼻樑條', color: '#ff158a' },
+      { name: '傳統外模', color: '#ff5ac4' },
+      { name: '押周-BY PASS', color: '#ff7575' },
+      { name: '押周-其他', color: '#bb3354' },
+      { name: '押出-直管', color: '#7f5347' },
+      { name: '免對內模', color: '#c4c4c4' },
+      { name: '押周-夾頭', color: '#808080' },
+      { name: '押周-壓縮滾輪', color: '#333333' },
+      { name: '貿易-耳帶', color: '#a25ddc' },
+      { name: '免對外模', color: '#784bd1' },
+      { name: '押周-蜂巢板', color: '#579bfc' },
+      { name: '貿易-銅刷', color: '#0086c0' },
+      { name: '貿易-其他', color: '#66ccff' },
+      { name: '過線模/拉絲模', color: '#4eccc6' },
+      { name: '押周-導料頭', color: '#225091' },
+      { name: '貿易-電熱', color: '#9d50dd' },
+      { name: '加工', color: '#037f4c' },
+      { name: '膠帶', color: '#d97706' }
+    ];
+
+    const DEFAULT_OPERATORS = ['Tina', 'Eason', '劉義春', '余佳臻', '鍾政興', '張維真', '戴雯婷'];
+    const DEFAULT_PERMS = {
+      'Tina': 'admin',
+      '劉義春': 'admin',
+      '余佳臻': 'admin',
+      'Eason': 'sales',
+      '鍾政興': 'sales',
+      '張維真': 'assistant',
+      '戴雯婷': 'assistant'
+    };
+
+    const ROLE_LABELS = {
+      admin: '主管/管理員',
+      sales: '一般業務',
+      assistant: '業務助理',
+      viewer: '研發/只讀'
+    };
+
+    // 全域狀態
+    let allQuotes = [];
+    let currentUser = '';
+    let operators = [...DEFAULT_OPERATORS];
+    let userPerms = { ...DEFAULT_PERMS };
+    let userPasswords = {};
+    let permConfig = { salesEditOwnOnly: false, onlyAdminDelete: true, viewerHideAmt: true };
+    let fxRates = { USD: 32.5, EUR: 34.5, RMB: 4.5 };
+
+    let currentTab = 'board';
+    let quickView = 'ALL';
+    let channelFilter = 'ALL';
+    let externalFilter = null;
+    let activeDrawerId = null;
+    let collapsedGroups = ['已成交/轉訂單', '未成交/結案'];
+    try {
+      const rawCollapsed = JSON.parse(localStorage.getItem('spider_collapsed_groups') || 'null');
+      if (Array.isArray(rawCollapsed)) {
+        collapsedGroups = rawCollapsed;
+      } else if (rawCollapsed && typeof rawCollapsed === 'object') {
+        collapsedGroups = Object.keys(rawCollapsed).filter(k => rawCollapsed[k]);
+        localStorage.setItem('spider_collapsed_groups', JSON.stringify(collapsedGroups));
+      }
+    } catch (_) {}
+
+    let visibleCols = {};
+    try {
+      const rawCols = JSON.parse(localStorage.getItem('spider_visible_cols') || 'null');
+      if (rawCols && typeof rawCols === 'object' && !Array.isArray(rawCols)) visibleCols = rawCols;
+    } catch (_) {}
+    let sidebarCollapsed = localStorage.getItem('spider_sidebar_collapsed') === 'true';
+
+    // ==========================================
+    // 2. 初始化、側邊欄縮合與登入驗證
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      applySidebarState();
+      initCategorySelects();
+      initChannelFilters();
+      initDashYearSelect();
+      setupGlobalPasteUpload();
+
+      try {
+        await loadCloudSettings();
+        populateLoginUsers();
+
+        const savedUser = localStorage.getItem('spider_logged_in_user');
+        if (savedUser && operators.includes(savedUser)) {
+          completeLogin(savedUser, false);
+        } else {
+          document.getElementById('loginOverlay').classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error('Init UI error:', e);
+      }
+
+      await loadAllData();
+    });
+
+    function toggleSidebar() {
+      sidebarCollapsed = !sidebarCollapsed;
+      localStorage.setItem('spider_sidebar_collapsed', sidebarCollapsed ? 'true' : 'false');
+      applySidebarState();
+    }
+
+    function applySidebarState() {
+      const sbEl = document.getElementById('mainSidebar');
+      if (sidebarCollapsed) {
+        sbEl.classList.remove('w-60');
+        sbEl.classList.add('w-0');
+      } else {
+        sbEl.classList.remove('w-0');
+        sbEl.classList.add('w-60');
+      }
+    }
+
+    function normalizeSettings(raw) {
+      let ops = Array.isArray(raw?.operators) && raw.operators.length > 0 ? [...raw.operators] : [...DEFAULT_OPERATORS];
+      const oldIdx = ops.indexOf('冠妤');
+      if (oldIdx !== -1) {
+        if (!ops.includes('余佳臻')) ops[oldIdx] = '余佳臻';
+        else ops.splice(oldIdx, 1);
+      }
+
+      const perms = { ...(raw?.userPerms || DEFAULT_PERMS) };
+      if (perms['冠妤']) {
+        if (!perms['余佳臻']) perms['余佳臻'] = perms['冠妤'];
+        delete perms['冠妤'];
+      }
+      ops.forEach(op => {
+        if (!perms[op]) perms[op] = DEFAULT_PERMS[op] || 'sales';
+      });
+
+      const pwds = { ...(raw?.userPasswords || {}) };
+      if (pwds['冠妤']) {
+        if (!pwds['余佳臻']) pwds['余佳臻'] = pwds['冠妤'];
+        delete pwds['冠妤'];
+      }
+      ops.forEach(op => {
+        if (!pwds[op]) pwds[op] = '1234';
+      });
+
+      operators = ops;
+      userPerms = perms;
+      userPasswords = pwds;
+      permConfig = {
+        salesEditOwnOnly: !!raw?.permConfig?.salesEditOwnOnly,
+        onlyAdminDelete: raw?.permConfig?.onlyAdminDelete !== undefined ? !!raw.permConfig.onlyAdminDelete : true,
+        viewerHideAmt: raw?.permConfig?.viewerHideAmt !== undefined ? !!raw.permConfig.viewerHideAmt : true
+      };
+    }
+
+    async function loadCloudSettings() {
+      const hint = document.getElementById('loginSyncHint');
+      try {
+        const { data, error } = await sb.from('app_settings').select('*');
+        if (!error && data) {
+          const permRow = data.find(r => r.key === 'permissions');
+          const fxRow = data.find(r => r.key === 'fx_rates');
+          if (permRow?.value) normalizeSettings(permRow.value);
+          else normalizeSettings(null);
+
+          if (fxRow?.value) {
+            fxRates = {
+              USD: Number(fxRow.value.USD) || 32.5,
+              EUR: Number(fxRow.value.EUR) || 34.5,
+              RMB: Number(fxRow.value.RMB) || 4.5
+            };
+          }
+          if (hint) {
+            hint.className = 'text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center gap-1.5';
+            hint.innerHTML = '<span>🟢 已同步雲端最新人員與密碼設定</span>';
+          }
+        } else {
+          normalizeSettings(null);
+          if (hint) hint.classList.add('hidden');
+        }
+      } catch (e) {
+        normalizeSettings(null);
+        if (hint) hint.classList.add('hidden');
+      }
+    }
+
+    function populateLoginUsers() {
+      const sel = document.getElementById('loginUserSelect');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">-- 請選擇您的姓名 --</option>' +
+        operators.map(op => `<option value="${escapeHtml(op)}">${escapeHtml(op)}（${ROLE_LABELS[userPerms[op] || 'sales']}）</option>`).join('');
+      if (prev && operators.includes(prev)) sel.value = prev;
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const user = document.getElementById('loginUserSelect').value;
+      const pwd = document.getElementById('loginPasswordInput').value;
+      const remember = document.getElementById('loginRememberCheck').checked;
+      const errBox = document.getElementById('loginErrorMsg');
+
+      if (!user) {
+        errBox.textContent = '請先選擇您的姓名';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const expectedPwd = userPasswords[user] || '1234';
+      if (pwd !== expectedPwd) {
+        errBox.textContent = '密碼錯誤，請重新輸入（預設初始密碼為 1234）';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      document.getElementById('loginPasswordInput').value = '';
+      completeLogin(user, remember);
+    }
+
+    function completeLogin(user, remember) {
+      currentUser = user;
+      if (remember) localStorage.setItem('spider_logged_in_user', user);
+      document.getElementById('loginOverlay').classList.add('hidden');
+      document.getElementById('currentUserDisplay').textContent = user;
+      const role = userPerms[user] || 'sales';
+      document.getElementById('currentRoleBadge').textContent = ROLE_LABELS[role] || role;
+      renderAllViews();
+    }
+
+    function logoutUser() {
+      localStorage.removeItem('spider_logged_in_user');
+      currentUser = '';
+      populateLoginUsers();
+      document.getElementById('loginPasswordInput').value = '';
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+      document.getElementById('loginOverlay').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 3. 權限判斷輔助
+    // ==========================================
+    function getCurrentRole() {
+      return userPerms[currentUser] || 'sales';
+    }
+    function canEditRow(row) {
+      const role = getCurrentRole();
+      if (role === 'viewer') return false;
+      if (role === 'admin' || role === 'assistant') return true;
+      if (permConfig.salesEditOwnOnly) {
+        return !row.owner || row.owner === currentUser;
+      }
+      return true;
+    }
+    function canDeleteRow() {
+      if (getCurrentRole() === 'viewer') return false;
+      if (permConfig.onlyAdminDelete) return getCurrentRole() === 'admin';
+      return true;
+    }
+    function shouldHideAmount() {
+      return getCurrentRole() === 'viewer' && permConfig.viewerHideAmt;
+    }
+
+    // ==========================================
+    // 4. 簽核狀態與通知鈴鐺
+    // ==========================================
+    function getApprovalInfo(row) {
+      const logs = Array.isArray(row.comm_logs) ? row.comm_logs : [];
+      const latestApp = logs.find(l => l.approval_action);
+      if (latestApp) {
+        if (latestApp.approval_action === 'sent') {
+          const appLog = logs.find(l => l.approval_action === 'approved');
+          return { state: 'sent', label: '📧 已核准並寄出', by: appLog?.author || latestApp.author, time: latestApp.time, log: latestApp };
+        }
+        if (latestApp.approval_action === 'approved') {
+          return { state: 'approved', label: '✅ 主管已核准', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+        if (latestApp.approval_action === 'rejected') {
+          return { state: 'rejected', label: '↩️ 退回修改', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+        if (latestApp.approval_action === 'submitted' && row.status === '主管審核中') {
+          return { state: 'pending', label: '⏳ 待主管簽核', by: latestApp.author, time: latestApp.time, log: latestApp };
+        }
+      }
+      if (row.status === '主管審核中') {
+        return { state: 'pending', label: '⏳ 待主管簽核', by: row.owner || '', time: row.updated_at || '', log: null };
+      }
+      return null;
+    }
+
+    function getNotificationsForCurrentUser() {
+      if (!currentUser) return [];
+      const isAdmin = getCurrentRole() === 'admin';
+      const list = [];
+
+      allQuotes.forEach(q => {
+        const info = getApprovalInfo(q);
+        if (isAdmin && q.status === '主管審核中' && info?.state !== 'approved') {
+          list.push({
+            id: q.id,
+            type: 'pending',
+            title: `🟣 待簽核：${q.customer_name || '未填客戶'}`,
+            sub: `${q.summary || ''} (${q.owner || '未指派'})`,
+            time: info?.time || q.updated_at,
+            quote: q
+          });
+        }
+        const logs = Array.isArray(q.comm_logs) ? q.comm_logs : [];
+        const submittedLog = logs.find(l => l.approval_action === 'submitted');
+        const isTargetUser = (q.owner === currentUser) || (submittedLog && submittedLog.author === currentUser);
+        if (info && (info.state === 'approved' || info.state === 'rejected') && isTargetUser) {
+          const readBy = Array.isArray(info.log?.read_by) ? info.log.read_by : [];
+          if (!readBy.includes(currentUser)) {
+            list.push({
+              id: q.id,
+              type: info.state,
+              title: `${info.state === 'approved' ? '✅ 主管已核准（可寄出）' : '↩️ 主管退回'}：${q.customer_name || '未填客戶'}`,
+              sub: `${info.by} · ${info.log?.text || ''}`,
+              time: info.time,
+              quote: q
+            });
+          }
+        }
+      });
+
+      return list;
+    }
+
+    function updateNotificationUI() {
+      const notifs = getNotificationsForCurrentUser();
+      const badge = document.getElementById('notifBadgeCount');
+      if (notifs.length > 0) {
+        badge.textContent = notifs.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const body = document.getElementById('notifListBody');
+      if (notifs.length === 0) {
+        body.innerHTML = '<div class="p-6 text-center text-slate-400">目前沒有未讀的簽核通知</div>';
+        return;
+      }
+
+      body.innerHTML = notifs.map(n => `
+        <div onclick="openNotifQuote('${n.id}', '${n.type}')" class="p-3 hover:bg-indigo-50/60 cursor-pointer transition">
+          <div class="font-bold text-slate-800 flex items-center justify-between">
+            <span>${escapeHtml(n.title)}</span>
+            <span class="text-[10px] text-slate-400">${formatShortTime(n.time)}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 truncate">${escapeHtml(n.sub)}</div>
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifMenu() {
+      document.getElementById('notifDropdown').classList.toggle('hidden');
+    }
+
+    async function openNotifQuote(quoteId, type) {
+      document.getElementById('notifDropdown').classList.add('hidden');
+      if (type === 'approved' || type === 'rejected') {
+        await markQuoteNotifRead(quoteId);
+      }
+      openDrawer(quoteId);
+    }
+
+    async function markQuoteNotifRead(quoteId) {
+      const row = allQuotes.find(q => q.id === quoteId);
+      if (!row || !Array.isArray(row.comm_logs)) return;
+      let changed = false;
+      const newLogs = row.comm_logs.map(l => {
+        if (l.approval_action === 'approved' || l.approval_action === 'rejected') {
+          const rb = Array.isArray(l.read_by) ? [...l.read_by] : [];
+          if (!rb.includes(currentUser)) {
+            rb.push(currentUser);
+            changed = true;
+            return { ...l, read_by: rb };
+          }
+        }
+        return l;
+      });
+      if (changed) {
+        row.comm_logs = newLogs;
+        await sb.from('quotations').update({ comm_logs: newLogs }).eq('id', quoteId);
+        updateNotificationUI();
+      }
+    }
+
+    async function markAllNotifsRead() {
+      const notifs = getNotificationsForCurrentUser().filter(n => n.type === 'approved' || n.type === 'rejected');
+      for (const n of notifs) {
+        await markQuoteNotifRead(n.id);
+      }
+      showToast('已將通知標記為已讀');
+    }
+
+    async function submitForApproval() {
+      if (!activeDrawerId) return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row || !canEditRow(row)) return;
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: '已送出報價單請求主管簽核確認',
+        time: new Date().toISOString(),
+        approval_action: 'submitted'
+      });
+      await updateQuoteField(activeDrawerId, { status: '主管審核中', comm_logs: logs });
+      showToast('📤 已送出主管簽核');
+      renderBoard();
+    }
+
+    async function approveCurrentQuote() {
+      if (!activeDrawerId || getCurrentRole() !== 'admin') return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row) return;
+      const note = prompt('核准備註（可留空直接按確定）：', '') ?? null;
+      if (note === null) return;
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: '✅ 主管已核准' + (note.trim() ? `：${note.trim()}` : '（同意報價，待業務寄出）'),
+        time: new Date().toISOString(),
+        approval_action: 'approved',
+        read_by: [currentUser]
+      });
+      await updateQuoteField(activeDrawerId, { status: '主管審核中', comm_logs: logs });
+      showToast('✅ 已核准！請業務點擊「寄出報價單 (Mail)」後進入「已報價/追蹤中」');
+      renderBoard();
+    }
+
+    async function rejectCurrentQuote() {
+      if (!activeDrawerId || getCurrentRole() !== 'admin') return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row) return;
+      const reason = prompt('請輸入退回修改原因：');
+      if (!reason || !reason.trim()) return showToast('請輸入退回原因');
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: '系統簽核',
+        text: `↩️ 退回修改：${reason.trim()}`,
+        time: new Date().toISOString(),
+        approval_action: 'rejected',
+        read_by: [currentUser]
+      });
+      await updateQuoteField(activeDrawerId, { status: '新詢價/評估中', comm_logs: logs });
+      showToast('↩️ 已退回至「新詢價/評估中」並通知業務');
+      renderBoard();
+    }
+
+    async function sendQuoteEmail() {
+      if (!activeDrawerId) return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row || !canEditRow(row)) return;
+
+      const subject = `【通產工業報價單】${row.quote_no || ''} ${row.customer_name || ''} - ${row.summary || ''}`.trim();
+      const quoteLinks = Array.isArray(row.quote_files) && row.quote_files.length > 0
+        ? row.quote_files.map(f => `- ${f.name}: ${f.url}`).join('\n')
+        : '（請於寄信時附上正式報價單附件）';
+      const bodyLines = [
+        `${row.customer_name || '客戶'} 您好：`,
+        '',
+        `檢附本次報價資訊如下，請查收：`,
+        `• 報價單號：${row.quote_no || '待補'}`,
+        `• 品項/規格：${row.summary || '-'}`,
+        `• 報價金額：${row.currency || 'NTD'} ${Number(row.amount || 0).toLocaleString()}`,
+        `• 預估交期：${row.lead_time || '-'}`,
+        '',
+        `正式報價單檔案：`,
+        quoteLinks,
+        '',
+        `如有任何問題歡迎隨時聯繫，謝謝！`,
+        `${row.owner || currentUser} 敬上`
+      ];
+      const mailtoUrl = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+      const a = document.createElement('a');
+      a.href = mailtoUrl;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel: 'Email',
+        text: '📧 已開啟郵件並寄出正式報價單給客戶',
+        time: new Date().toISOString(),
+        approval_action: 'sent'
+      });
+      await updateQuoteField(activeDrawerId, { status: '已報價/追蹤中', comm_logs: logs });
+      showToast('📧 已開啟郵件並將案件移至「已報價/追蹤中」');
+      renderBoard();
+    }
+
+    // ==========================================
+    // 5. 資料載入與儲存
+    // ==========================================
+    async function loadAllData() {
+      const badge = document.getElementById('dbStatusBadge');
+      try {
+        const { data, error } = await sb.from('quotations').select('*').order('created_at', { ascending: false });
+        if (error) throw error;
+        allQuotes = (data || []).map(q => ({ ...q, status: normalizeStatus(q.status) }));
+        const pendingNotifs = getNotificationsForCurrentUser();
+        if (pendingNotifs.length > 0 && currentUser) {
+          setTimeout(() => showToast(`🔔 您有 ${pendingNotifs.length} 筆簽核通知，請點擊右上角鈴鐺查看`), 400);
+        }
+        badge.className = 'text-[11px] text-emerald-400 mt-0.5 flex items-center gap-1';
+        badge.innerHTML = `<span>🟢 雲端已同步 (${allQuotes.length}筆)</span>`;
+        updateCustomerDatalist();
+        renderAllViews();
+        if (activeDrawerId) {
+          const found = allQuotes.find(q => q.id === activeDrawerId);
+          if (found) renderDrawerContent(found);
+        }
+      } catch (err) {
+        console.error(err);
+        badge.className = 'text-[11px] text-rose-400 mt-0.5 flex items-center gap-1';
+        badge.innerHTML = '<span>🔴 連線失敗</span>';
+        showToast('資料載入失敗：' + err.message);
+      }
+    }
+
+    async function updateQuoteField(id, patch) {
+      const row = allQuotes.find(q => q.id === id);
+      if (!row || !canEditRow(row)) {
+        showToast('您沒有權限修改此筆案件');
+        renderBoard();
+        return;
+      }
+      const payload = {
+        ...patch,
+        updated_at: new Date().toISOString(),
+        updated_by: currentUser
+      };
+      if (patch.quote_no && patch.quote_no.trim()) {
+        const dup = allQuotes.find(q => q.id !== id && q.quote_no === patch.quote_no.trim());
+        if (dup) showToast(`⚠️ 注意：報價單號「${patch.quote_no}」與客戶 ${dup.customer_name || ''} 重複`);
+      }
+
+      Object.assign(row, payload);
+      const { error } = await sb.from('quotations').update(payload).eq('id', id);
+      if (error) {
+        showToast('儲存失敗：' + error.message);
+      } else {
+        updateCustomerDatalist();
+        updateOverdueBadge();
+        updateNotificationUI();
+        if (activeDrawerId === id) renderDrawerContent(row);
+        if (patch.status || patch.owner || patch.quote_category || patch.priority || patch.amount !== undefined || patch.currency || patch.next_follow_date) {
+          renderAllViews();
+        }
+      }
+    }
+
+    async function quickAddRow(statusKey, groupIdx) {
+      if (getCurrentRole() === 'viewer') {
+        showToast('只讀帳號無法新增案件');
+        return;
+      }
+      const cust = document.getElementById(`qa-cust-${groupIdx}`).value.trim();
+      const summary = document.getElementById(`qa-sum-${groupIdx}`).value.trim();
+      const channel = document.getElementById(`qa-ch-${groupIdx}`).value;
+      const category = document.getElementById(`qa-cat-${groupIdx}`).value;
+      const owner = document.getElementById(`qa-owner-${groupIdx}`).value;
+
+      if (!cust && !summary) {
+        showToast('請至少輸入「客戶名稱」或「品項摘要」');
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const followDate = addDays(today, 3);
+      const newRow = {
+        status: statusKey,
+        customer_name: cust || '',
+        summary: summary || '',
+        channel: channel || '',
+        quote_category: category || '',
+        owner: owner || '',
+        priority: '一般',
+        currency: 'NTD',
+        amount: 0,
+        inquiry_date: today,
+        next_follow_date: followDate,
+        customer_files: [],
+        quote_files: [],
+        comm_logs: [],
+        updated_at: new Date().toISOString(),
+        updated_by: currentUser
+      };
+
+      const { data, error } = await sb.from('quotations').insert([newRow]).select();
+      if (error) {
+        showToast('新增失敗：' + error.message);
+      } else if (data && data[0]) {
+        allQuotes.unshift(data[0]);
+        updateCustomerDatalist();
+        renderAllViews();
+        showToast('✅ 已新增詢價案件');
+      }
+    }
+
+    // ==========================================
+    // 6. 介面初始化 & 渲染
+    // ==========================================
+    function renderAllViews() {
+      updateOverdueBadge();
+      updateNotificationUI();
+      if (currentTab === 'board') renderBoard();
+      if (currentTab === 'dashboard') renderDashboard();
+      if (currentTab === 'customers') renderCustomers();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['board', 'dashboard', 'customers'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-indigo-600', 'text-white');
+          btn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+        } else {
+          btn.classList.remove('bg-indigo-600', 'text-white');
+          btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+        }
+      });
+      const titles = {
+        board: '客戶詢價追蹤 (雲端即時同步版)',
+        dashboard: '戰情儀表板',
+        customers: '客戶年度戰績'
+      };
+      document.getElementById('breadcrumbTitle').textContent = titles[tab];
+      renderAllViews();
+    }
+
+    function initCategorySelects() {
+      const filterSel = document.getElementById('categoryFilterSelect');
+      filterSel.innerHTML = '<option value="ALL">全部分類 (25類)</option>' +
+        QUOTE_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      const mCat = document.getElementById('mCategory');
+      mCat.innerHTML = '<option value="">-- 請選擇 --</option>' +
+        QUOTE_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      const mCh = document.getElementById('mChannel');
+      mCh.innerHTML = '<option value="">-- 請選擇 --</option>' +
+        SOURCES.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    function initChannelFilters() {
+      const box = document.getElementById('channelFilters');
+      const btns = [{ key: 'ALL', label: '全事業體' }, ...SOURCES.map(s => ({ key: s, label: s }))];
+      box.innerHTML = btns.map(b => `
+        <button onclick="setChannelFilter('${b.key}')" data-ch="${b.key}" class="ch-btn px-2.5 py-1 rounded-lg ${b.key === channelFilter ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'}">${b.label}</button>
+      `).join('');
+    }
+
+    function setQuickView(qv) {
+      quickView = qv;
+      document.querySelectorAll('.qv-btn').forEach(btn => {
+        if (btn.dataset.qv === qv) {
+          btn.className = 'qv-btn px-3 py-1.5 rounded-full bg-slate-800 text-white font-semibold';
+        } else {
+          btn.className = 'qv-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50';
+        }
+      });
+      renderBoard();
+    }
+
+    function setChannelFilter(ch) {
+      channelFilter = ch;
+      initChannelFilters();
+      renderBoard();
+    }
+
+    function clearExternalFilter() {
+      externalFilter = null;
+      document.getElementById('externalFilterBanner').classList.add('hidden');
+      renderBoard();
+    }
+
+    function updateOverdueBadge() {
+      const today = new Date().toISOString().slice(0, 10);
+      const count = allQuotes.filter(q =>
+        q.status !== '已成交/轉訂單' && q.status !== '未成交/結案' &&
+        q.next_follow_date && q.next_follow_date < today
+      ).length;
+      const badge = document.getElementById('overdueNavBadge');
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateCustomerDatalist() {
+      const names = [...new Set(allQuotes.map(q => q.customer_name).filter(Boolean))].sort();
+      document.getElementById('customerDatalist').innerHTML = names.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+    }
+
+    function getFilteredQuotes() {
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const catFilter = document.getElementById('categoryFilterSelect').value;
+      const today = new Date().toISOString().slice(0, 10);
+
+      return allQuotes.filter(q => {
+        if (externalFilter) {
+          if (externalFilter.owner && q.owner !== externalFilter.owner) return false;
+          if (externalFilter.status && q.status !== externalFilter.status) return false;
+          if (externalFilter.customer && q.customer_name !== externalFilter.customer) return false;
+        }
+        if (channelFilter !== 'ALL' && q.channel !== channelFilter) return false;
+        if (catFilter !== 'ALL' && q.quote_category !== catFilter) return false;
+
+        if (quickView === 'MINE' && q.owner !== currentUser) return false;
+        if (quickView === 'OVERDUE') {
+          if (q.status === '已成交/轉訂單' || q.status === '未成交/結案') return false;
+          if (!q.next_follow_date || q.next_follow_date >= today) return false;
+        }
+        if (quickView === 'NEED_QUOTE_FILE') {
+          const qFiles = Array.isArray(q.quote_files) ? q.quote_files : [];
+          if (qFiles.length > 0) return false;
+        }
+        if (quickView === 'URGENT' && q.priority !== '急件' && q.priority !== '特急') return false;
+        if (quickView === 'APPROVAL' && q.status !== '主管審核中') return false;
+
+        if (search) {
+          const hay = [q.quote_no, q.customer_name, q.contact_person, q.owner, q.summary, q.quote_category, q.channel]
+            .filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function normalizeCurrency(c) {
+      if (!c) return 'NTD';
+      if (c.startsWith('NTD')) return 'NTD';
+      if (c.startsWith('USD')) return 'USD';
+      if (c.startsWith('EUR')) return 'EUR';
+      if (c.startsWith('RMB')) return 'RMB';
+      return 'NTD';
+    }
+
+    function renderBoard() {
+      const container = document.getElementById('boardGroupsContainer');
+      const filtered = getFilteredQuotes();
+      const today = new Date().toISOString().slice(0, 10);
+      const hideAmt = shouldHideAmount();
+
+      container.innerHTML = STATUS_GROUPS.map((grp, gIdx) => {
+        const rows = filtered.filter(q => q.status === grp.key);
+        const isCollapsed = collapsedGroups.includes(grp.key);
+        const totalNtd = rows.reduce((sum, r) => sum + toNtd(r.amount, r.currency), 0);
+
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 monday-shadow overflow-hidden">
+            <div onclick="toggleGroupCollapse('${grp.key}')" class="px-4 py-3 flex items-center justify-between cursor-pointer select-none ${grp.bg} border-b border-slate-200">
+              <div class="flex items-center gap-2.5">
+                <span class="text-sm text-slate-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}">▼</span>
+                <span class="font-bold text-base" style="color:${grp.color}">${grp.key}</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-white text-slate-700 font-semibold border border-slate-200">${rows.length} 筆</span>
+              </div>
+              <div class="text-sm font-bold text-slate-700">
+                ${hideAmt ? '金額隱藏' : `小計：NT$ ${Math.round(totalNtd).toLocaleString()}`}
+              </div>
+            </div>
+
+            ${isCollapsed ? '' : `
+            <div class="overflow-x-auto custom-scrollbar">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[13px]">
+                  <tr>
+                    <th class="px-3 py-3 font-bold min-w-[165px]">客戶名稱</th>
+                    <th class="px-2.5 py-3 font-bold min-w-[200px]">品項 / 規格摘要</th>
+                    <th class="col_inquiry_date px-2.5 py-3 font-bold min-w-[140px]">詢價日期</th>
+                    <th class="col_updated px-2.5 py-3 font-bold min-w-[125px]">最後更新</th>
+                    <th class="px-2.5 py-3 font-bold min-w-[160px]">案件狀態 / 簽核</th>
+                    <th class="px-2.5 py-3 font-bold min-w-[85px]">急迫度</th>
+                    <th class="col_quote_no px-2.5 py-3 font-bold min-w-[125px]">凌越報價單號</th>
+                    <th class="col_channel px-2.5 py-3 font-bold min-w-[130px]">事業體來源</th>
+                    <th class="col_category px-2.5 py-3 font-bold min-w-[145px]">報價分類</th>
+                    <th class="col_files px-2.5 py-3 font-bold min-w-[140px]">圖面 / 報價單</th>
+                    <th class="col_latest_comm px-2.5 py-3 font-bold min-w-[150px]">溝通紀錄</th>
+                    <th class="col_owner px-2.5 py-3 font-bold min-w-[115px]">負責業務</th>
+                    <th class="col_amount px-2.5 py-3 font-bold min-w-[175px]">幣別與金額</th>
+                    <th class="col_lead_time px-2.5 py-3 font-bold min-w-[105px]">預估交期</th>
+                    <th class="col_follow px-2.5 py-3 font-bold min-w-[140px]">下次追蹤日</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.map(r => renderQuoteRow(r, grp.border, today, hideAmt)).join('')}
+                  ${renderQuickAddRow(grp.key, gIdx)}
+                </tbody>
+              </table>
+            </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      applyColumnVisibility();
+    }
+
+    function renderQuoteRow(r, borderCls, today, hideAmt) {
+      const editable = canEditRow(r);
+      const dis = editable ? '' : 'disabled';
+      const isOverdue = r.next_follow_date && r.next_follow_date < today && r.status !== '已成交/轉訂單' && r.status !== '未成交/結案';
+
+      const chOpts = [...SOURCES];
+      if (r.channel && !chOpts.includes(r.channel)) chOpts.push(r.channel);
+
+      const opOpts = [...operators];
+      if (r.owner && !opOpts.includes(r.owner)) opOpts.push(r.owner);
+
+      const catObj = QUOTE_CATEGORIES.find(c => c.name === r.quote_category);
+      const catColor = catObj ? catObj.color : '#94a3b8';
+
+      const logs = Array.isArray(r.comm_logs) ? r.comm_logs : [];
+      const latestLog = logs.length > 0 ? logs[0] : null;
+      const cFiles = Array.isArray(r.customer_files) ? r.customer_files : [];
+      const qFiles = Array.isArray(r.quote_files) ? r.quote_files : [];
+      const curNorm = normalizeCurrency(r.currency);
+
+      const appInfo = getApprovalInfo(r);
+      let appPill = '';
+      if (appInfo) {
+        const cls = appInfo.state === 'approved'
+          ? 'bg-emerald-100 text-emerald-700'
+          : (appInfo.state === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-700');
+        appPill = `<div onclick="openDrawer('${r.id}')" title="${escapeHtml(appInfo.by)} · ${formatShortTime(appInfo.time)}" class="mt-1 inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${cls}">${appInfo.label}${appInfo.state === 'approved' && appInfo.by ? ` (${escapeHtml(appInfo.by)})` : ''}</div>`;
+      }
+
+      const priColor = r.priority === '特急' ? 'text-rose-600 font-bold' : (r.priority === '急件' ? 'text-amber-600 font-semibold' : 'text-slate-700');
+
+      return `
+        <tr class="hover:bg-indigo-50/30 transition border-l-4 ${borderCls}">
+          <td class="px-2.5 py-2">
+            <div class="flex items-center gap-1">
+              <input type="text" ${dis} list="customerDatalist" value="${escapeHtml(r.customer_name || '')}" onchange="updateQuoteField('${r.id}', {customer_name: this.value})" placeholder="點擊輸入客戶..." class="cell-input font-semibold text-slate-800" />
+              <button onclick="openDrawer('${r.id}')" title="開啟明細與上傳" class="text-slate-400 hover:text-indigo-600 px-1.5 py-1 rounded hover:bg-indigo-50 flex-shrink-0 text-sm">↗</button>
+            </div>
+          </td>
+          <td class="px-2 py-2">
+            <input type="text" ${dis} value="${escapeHtml(r.summary || '')}" onchange="updateQuoteField('${r.id}', {summary: this.value})" class="cell-input text-slate-800" placeholder="品項規格..." />
+          </td>
+          <td class="col_inquiry_date px-2 py-2">
+            <input type="date" ${dis} value="${r.inquiry_date || ''}" onchange="updateQuoteField('${r.id}', {inquiry_date: this.value})" class="cell-input text-slate-700" />
+          </td>
+          <td class="col_updated px-2 py-2 text-xs text-slate-500">
+            ${renderLastUpdatedCell(r)}
+          </td>
+          <td class="px-2 py-2">
+            <select ${dis} onchange="updateQuoteField('${r.id}', {status: this.value})" class="cell-input font-medium text-slate-800">
+              ${STATUS_GROUPS.map(g => `<option value="${g.key}" ${r.status === g.key ? 'selected' : ''}>${g.key}</option>`).join('')}
+            </select>
+            ${appPill}
+          </td>
+          <td class="px-2 py-2">
+            <select ${dis} onchange="updateQuoteField('${r.id}', {priority: this.value})" class="cell-input ${priColor}">
+              ${PRIORITIES.map(p => `<option value="${p}" ${r.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+            </select>
+          </td>
+          <td class="col_quote_no px-2 py-2">
+            <input type="text" ${dis} value="${escapeHtml(r.quote_no || '')}" onchange="updateQuoteField('${r.id}', {quote_no: this.value})" class="cell-input font-mono" placeholder="待補單號" />
+          </td>
+          <td class="col_channel px-2 py-2">
+            <select ${dis} onchange="updateQuoteField('${r.id}', {channel: this.value})" class="cell-input">
+              <option value="">-- 未選 --</option>
+              ${chOpts.map(s => `<option value="${escapeHtml(s)}" ${r.channel === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+            </select>
+          </td>
+          <td class="col_category px-2 py-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${catColor}"></span>
+              <select ${dis} onchange="updateQuoteField('${r.id}', {quote_category: this.value})" class="cell-input">
+                <option value="">-- 分類 --</option>
+                ${QUOTE_CATEGORIES.map(c => `<option value="${c.name}" ${r.quote_category === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+          </td>
+          <td class="col_files px-2 py-2"
+              ondragover="event.preventDefault(); this.classList.add('drop-active')"
+              ondragleave="this.classList.remove('drop-active')"
+              ondrop="handleCellDrop(event, '${r.id}', 'quote')">
+            <div class="flex items-center gap-1.5 text-xs">
+              <button onclick="openDrawer('${r.id}')" class="px-2 py-1 rounded ${cFiles.length ? 'bg-blue-50 text-blue-700 font-semibold' : 'bg-slate-100 text-slate-400'}" title="客戶圖面">
+                📐${cFiles.length}
+              </button>
+              <button onclick="openDrawer('${r.id}')" class="px-2 py-1 rounded ${qFiles.length ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'bg-slate-100 text-slate-400'}" title="報價單（可拖曳檔案到此格直接上傳）">
+                📄${qFiles.length}
+              </button>
+              ${editable ? `
+              <label class="cursor-pointer text-indigo-600 hover:underline font-medium" title="快速上傳報價單">
+                ＋傳
+                <input type="file" multiple class="hidden" onchange="uploadFilesToQuote('${r.id}', this.files, 'quote')" />
+              </label>` : ''}
+            </div>
+          </td>
+          <td class="col_latest_comm px-2 py-2">
+            <button onclick="openDrawer('${r.id}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs text-slate-700 truncate max-w-[160px]">
+              ${latestLog ? `💬 ${escapeHtml(latestLog.text)}` : `💬 紀錄 (${logs.length})`}
+            </button>
+          </td>
+          <td class="col_owner px-2 py-2">
+            <select ${dis} onchange="updateQuoteField('${r.id}', {owner: this.value})" class="cell-input ${!r.owner ? 'text-slate-400' : 'font-semibold text-slate-800'}">
+              <option value="">-- 未指派 --</option>
+              ${opOpts.map(op => `<option value="${escapeHtml(op)}" ${r.owner === op ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
+            </select>
+          </td>
+          <td class="col_amount px-2 py-2">
+            ${hideAmt ? '<span class="text-slate-400 px-2">***</span>' : `
+            <div class="flex items-center gap-1">
+              <select ${dis} onchange="updateQuoteField('${r.id}', {currency: this.value})" class="cell-input text-xs w-16 text-slate-600 font-medium">
+                ${CURRENCIES.map(c => `<option value="${c}" ${curNorm === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <input type="number" ${dis} value="${r.amount || 0}" onchange="updateQuoteField('${r.id}', {amount: Number(this.value) || 0})" class="cell-input text-right font-mono w-24 font-semibold" />
+            </div>`}
+          </td>
+          <td class="col_lead_time px-2 py-2">
+            <input type="text" ${dis} value="${escapeHtml(r.lead_time || '')}" onchange="updateQuoteField('${r.id}', {lead_time: this.value})" class="cell-input" placeholder="例:14天" />
+          </td>
+          <td class="col_follow px-2 py-2">
+            <input type="date" ${dis} value="${r.next_follow_date || ''}" onchange="updateQuoteField('${r.id}', {next_follow_date: this.value})" class="cell-input ${isOverdue ? 'text-rose-600 font-bold bg-rose-50' : ''}" />
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderLastUpdatedCell(r) {
+      if (!r.updated_at && !r.updated_by) return '-';
+      const who = r.updated_by ? escapeHtml(r.updated_by) : '';
+      const when = r.updated_at ? formatShortTime(r.updated_at) : '';
+      return `<div class="leading-snug"><div class="font-semibold text-slate-700">${who}</div><div class="text-[11px] text-slate-400">${when}</div></div>`;
+    }
+
+    function renderQuickAddRow(statusKey, gIdx) {
+      if (getCurrentRole() === 'viewer') return '';
+      return `
+        <tr class="bg-slate-50/70 border-t border-dashed border-slate-200">
+          <td class="px-2.5 py-2">
+            <input type="text" id="qa-cust-${gIdx}" list="customerDatalist" onkeydown="if(event.key==='Enter') quickAddRow('${statusKey}', ${gIdx})" placeholder="＋ 輸入客戶名稱..." class="cell-input bg-white border-slate-200" />
+          </td>
+          <td class="px-2 py-2">
+            <input type="text" id="qa-sum-${gIdx}" onkeydown="if(event.key==='Enter') quickAddRow('${statusKey}', ${gIdx})" placeholder="品項摘要 (按Enter新增)" class="cell-input bg-white border-slate-200" />
+          </td>
+          <td class="col_inquiry_date px-2 py-2 text-xs text-slate-400">今日</td>
+          <td class="col_updated px-2 py-2 text-xs text-slate-400">自動</td>
+          <td class="px-2 py-2 text-xs text-slate-500">${statusKey}</td>
+          <td class="px-2 py-2"></td>
+          <td class="col_quote_no px-2 py-2 text-xs text-slate-400">後補</td>
+          <td class="col_channel px-2 py-2">
+            <select id="qa-ch-${gIdx}" class="cell-input bg-white border-slate-200">
+              <option value="">-- 來源 --</option>
+              ${SOURCES.map(s => `<option value="${s}">${s}</option>`).join('')}
+            </select>
+          </td>
+          <td class="col_category px-2 py-2">
+            <select id="qa-cat-${gIdx}" class="cell-input bg-white border-slate-200">
+              <option value="">-- 分類 --</option>
+              ${QUOTE_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}
+            </select>
+          </td>
+          <td class="col_files px-2 py-2"></td>
+          <td class="col_latest_comm px-2 py-2"></td>
+          <td class="col_owner px-2 py-2">
+            <select id="qa-owner-${gIdx}" class="cell-input bg-white border-slate-200">
+              <option value="">-- 未指派 --</option>
+              ${operators.map(op => `<option value="${escapeHtml(op)}" ${op === currentUser ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
+            </select>
+          </td>
+          <td colspan="3" class="px-2 py-2">
+            <button onclick="quickAddRow('${statusKey}', ${gIdx})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium">＋ 新增列</button>
+          </td>
+        </tr>
+      `;
+    }
+
+    function toggleGroupCollapse(key) {
+      if (collapsedGroups.includes(key)) {
+        collapsedGroups = collapsedGroups.filter(k => k !== key);
+      } else {
+        collapsedGroups.push(key);
+      }
+      localStorage.setItem('spider_collapsed_groups', JSON.stringify(collapsedGroups));
+      renderBoard();
+    }
+
+    function toggleColMenu() {
+      document.getElementById('colMenuDropdown').classList.toggle('hidden');
+    }
+    function toggleColumn(cls, checked) {
+      visibleCols[cls] = checked;
+      localStorage.setItem('spider_visible_cols', JSON.stringify(visibleCols));
+      applyColumnVisibility();
+    }
+    function applyColumnVisibility() {
+      Object.entries(visibleCols).forEach(([cls, show]) => {
+        document.querySelectorAll('.' + cls).forEach(el => {
+          el.classList.toggle('hidden', show === false);
+        });
+      });
+    }
+
+    // ==========================================
+    // 7. 檔案上傳 (拖曳 / 選檔 / Ctrl+V 截圖)
+    // ==========================================
+    async function handleCellDrop(e, quoteId, kind) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drop-active');
+      if (e.dataTransfer?.files?.length) {
+        await uploadFilesToQuote(quoteId, e.dataTransfer.files, kind);
+      }
+    }
+
+    function setupGlobalPasteUpload() {
+      document.addEventListener('paste', async (e) => {
+        if (!activeDrawerId) return;
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        const files = [];
+        for (const item of items) {
+          if (item.kind === 'file') {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (files.length > 0) {
+          await uploadFilesToQuote(activeDrawerId, files, 'quote');
+        }
+      });
+    }
+
+    async function handleDrawerFileUpload(files, kind) {
+      if (!activeDrawerId || !files?.length) return;
+      await uploadFilesToQuote(activeDrawerId, files, kind);
+    }
+
+    async function uploadFilesToQuote(quoteId, fileList, kind) {
+      const row = allQuotes.find(q => q.id === quoteId);
+      if (!row || !canEditRow(row)) {
+        showToast('您沒有權限上傳檔案到此案件');
+        return;
+      }
+      const files = Array.from(fileList);
+      for (const file of files) {
+        if (file.size > 50 * 1024 * 1024) {
+          showToast(`❌「${file.name}」超過 Supabase 免費版單檔 50MB 上限`);
+          continue;
+        }
+        const ext = file.name.includes('.') ? file.name.split('.').pop() : 'png';
+        const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        const folder = kind === 'customer' ? 'customer' : 'quote';
+        const path = `${folder}/${quoteId}/${safeName}`;
+
+        showToast(`⏳ 正在上傳 ${file.name}...`);
+        const { error: upErr } = await sb.storage.from(STORAGE_BUCKET).upload(path, file);
+        if (upErr) {
+          showToast('上傳失敗：' + upErr.message);
+          continue;
+        }
+        const { data: pub } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+        const colName = kind === 'customer' ? 'customer_files' : 'quote_files';
+        const existing = Array.isArray(row[colName]) ? [...row[colName]] : [];
+        existing.push({
+          name: file.name || `截圖_${safeName}`,
+          url: pub.publicUrl,
+          uploaded_at: new Date().toISOString()
+        });
+        await updateQuoteField(quoteId, { [colName]: existing });
+        showToast(`✅ 已上傳 ${file.name}`);
+      }
+      renderBoard();
+    }
+
+    // ==========================================
+    // 8. 右側抽屜 (明細、簽核、歷史比對、防漏、溝通紀錄)
+    // ==========================================
+    function openDrawer(id) {
+      const row = allQuotes.find(q => q.id === id);
+      if (!row) return;
+      activeDrawerId = id;
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+      document.getElementById('detailDrawer').classList.remove('hidden');
+      renderDrawerContent(row);
+    }
+    function closeDrawer() {
+      activeDrawerId = null;
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      document.getElementById('detailDrawer').classList.add('hidden');
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeDrawerId) closeDrawer();
+    });
+
+    function renderDrawerContent(r) {
+      document.getElementById('drawerQuoteNo').textContent = r.quote_no || '(尚未填報價單號)';
+      document.getElementById('drawerStatusBadge').textContent = r.status;
+      document.getElementById('drawerStatusBadge').className = 'text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700';
+      document.getElementById('drawerSubTitle').textContent = `${r.customer_name || '未填客戶'} ｜ ${r.summary || ''} ｜ 負責：${r.owner || '未指派'}`;
+
+      // 簽核狀態徽章與按鈕
+      const appInfo = getApprovalInfo(r);
+      const appBadge = document.getElementById('drawerApprovalBadge');
+      const hintEl = document.getElementById('drawerApprovalHint');
+      if (appInfo) {
+        appBadge.classList.remove('hidden');
+        appBadge.textContent = `${appInfo.label}${appInfo.by ? ' · ' + appInfo.by : ''}`;
+        appBadge.className = 'text-xs px-2.5 py-0.5 rounded-full font-semibold ' + (
+          (appInfo.state === 'approved' || appInfo.state === 'sent') ? 'bg-emerald-100 text-emerald-700' :
+          (appInfo.state === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-700')
+        );
+        hintEl.textContent = `${appInfo.label}（${appInfo.by || '-'} ${formatShortTime(appInfo.time)}）`;
+      } else {
+        appBadge.classList.add('hidden');
+        hintEl.textContent = '尚未送出主管簽核';
+      }
+
+      const isAdmin = getCurrentRole() === 'admin';
+      const editable = canEditRow(r);
+      const isApproved = appInfo?.state === 'approved';
+      const isSent = appInfo?.state === 'sent';
+      const isPending = r.status === '主管審核中' && !isApproved;
+
+      document.getElementById('btnSubmitApproval').classList.toggle('hidden', !editable || r.status === '主管審核中' || isApproved || isSent);
+      document.getElementById('btnApproveQuote').classList.toggle('hidden', !isAdmin || isApproved || isSent);
+      document.getElementById('btnRejectQuote').classList.toggle('hidden', !isAdmin || isSent);
+      document.getElementById('btnSendQuoteMail').classList.toggle('hidden', !editable || !isApproved);
+
+      const checks = [
+        { label: '客戶名稱', ok: !!r.customer_name },
+        { label: '品項摘要', ok: !!r.summary },
+        { label: '報價分類', ok: !!r.quote_category },
+        { label: '客戶圖面', ok: Array.isArray(r.customer_files) && r.customer_files.length > 0 },
+        { label: '報價單號', ok: !!r.quote_no },
+        { label: '報價金額', ok: Number(r.amount) > 0 },
+        { label: '正式報價單', ok: Array.isArray(r.quote_files) && r.quote_files.length > 0 }
+      ];
+      const okCount = checks.filter(c => c.ok).length;
+      document.getElementById('drawerChecklistScore').textContent = `${okCount} / ${checks.length}`;
+      document.getElementById('drawerChecklistItems').innerHTML = checks.map(c => `
+        <span class="px-2 py-0.5 rounded-full text-xs ${c.ok ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-500 border border-amber-300'}">
+          ${c.ok ? '✅' : '⬜'} ${c.label}
+        </span>
+      `).join('');
+
+      const renderFileList = (arr, kind) => {
+        if (!Array.isArray(arr) || arr.length === 0) return '<div class="text-slate-400">尚無檔案</div>';
+        return arr.map((f, idx) => `
+          <div class="flex items-center justify-between bg-white px-2 py-1 rounded border border-slate-200">
+            <a href="${f.url}" target="_blank" class="text-indigo-600 hover:underline truncate max-w-[160px]">📎 ${escapeHtml(f.name)}</a>
+            ${editable ? `<button onclick="removeDrawerFile('${r.id}', '${kind}', ${idx})" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>` : ''}
+          </div>
+        `).join('');
+      };
+      document.getElementById('drawerCustFiles').innerHTML = renderFileList(r.customer_files, 'customer');
+      document.getElementById('drawerQuoteFiles').innerHTML = renderFileList(r.quote_files, 'quote');
+
+      const custDrop = document.getElementById('drawerCustDrop');
+      const quoteDrop = document.getElementById('drawerQuoteDrop');
+      custDrop.ondragover = (e) => { e.preventDefault(); custDrop.classList.add('drop-active'); };
+      custDrop.ondragleave = () => custDrop.classList.remove('drop-active');
+      custDrop.ondrop = (e) => { e.preventDefault(); custDrop.classList.remove('drop-active'); uploadFilesToQuote(r.id, e.dataTransfer.files, 'customer'); };
+
+      quoteDrop.ondragover = (e) => { e.preventDefault(); quoteDrop.classList.add('drop-active'); };
+      quoteDrop.ondragleave = () => quoteDrop.classList.remove('drop-active');
+      quoteDrop.ondrop = (e) => { e.preventDefault(); quoteDrop.classList.remove('drop-active'); uploadFilesToQuote(r.id, e.dataTransfer.files, 'quote'); };
+
+      const history = allQuotes.filter(q =>
+        q.id !== r.id &&
+        ((r.customer_name && q.customer_name === r.customer_name) || (r.quote_category && q.quote_category === r.quote_category))
+      ).slice(0, 5);
+      document.getElementById('drawerHistoryBox').innerHTML = history.length === 0
+        ? '<div class="text-slate-400">尚無同客戶或同類別歷史紀錄</div>'
+        : history.map(h => `
+          <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+            <div class="truncate max-w-[260px]">
+              <span class="font-semibold">${escapeHtml(h.customer_name || '')}</span> · ${escapeHtml(h.summary || '')}
+            </div>
+            <div class="text-right flex-shrink-0">
+              <span class="font-mono font-semibold">${shouldHideAmount() ? '***' : `${normalizeCurrency(h.currency)} ${Number(h.amount || 0).toLocaleString()}`}</span>
+              <span class="ml-1 text-[11px] text-slate-400">${h.status}</span>
+            </div>
+          </div>
+        `).join('');
+
+      document.getElementById('drawerNotesInput').value = r.notes || '';
+      document.getElementById('drawerNotesInput').disabled = !editable;
+
+      const logs = Array.isArray(r.comm_logs) ? r.comm_logs : [];
+      document.getElementById('drawerCommList').innerHTML = logs.length === 0
+        ? '<div class="text-slate-400 text-center py-4">尚無溝通紀錄</div>'
+        : logs.map(l => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+              <span class="font-bold text-indigo-700">${escapeHtml(l.author || '')} · [${escapeHtml(l.channel || '')}]</span>
+              <span>${formatShortTime(l.time)}</span>
+            </div>
+            <div class="text-slate-700 text-sm">${escapeHtml(l.text || '')}</div>
+          </div>
+        `).join('');
+
+      document.getElementById('drawerLastUpdated').textContent = r.updated_at
+        ? `最後更新：${r.updated_by || '-'} (${formatShortTime(r.updated_at)})`
+        : '';
+      document.getElementById('drawerDeleteBtn').classList.toggle('hidden', !canDeleteRow());
+    }
+
+    async function removeDrawerFile(quoteId, kind, idx) {
+      const row = allQuotes.find(q => q.id === quoteId);
+      if (!row) return;
+      const colName = kind === 'customer' ? 'customer_files' : 'quote_files';
+      const arr = [...(row[colName] || [])];
+      arr.splice(idx, 1);
+      await updateQuoteField(quoteId, { [colName]: arr });
+      renderBoard();
+    }
+
+    async function saveDrawerNotes() {
+      if (!activeDrawerId) return;
+      const val = document.getElementById('drawerNotesInput').value;
+      await updateQuoteField(activeDrawerId, { notes: val });
+    }
+
+    function insertCannedComm(txt) {
+      document.getElementById('commTextInput').value = txt;
+      document.getElementById('commTextInput').focus();
+    }
+
+    async function addCommLog() {
+      if (!activeDrawerId) return;
+      const row = allQuotes.find(q => q.id === activeDrawerId);
+      if (!row || !canEditRow(row)) return;
+      const text = document.getElementById('commTextInput').value.trim();
+      if (!text) return;
+      const channel = document.getElementById('commChannelSelect').value;
+      const logs = Array.isArray(row.comm_logs) ? [...row.comm_logs] : [];
+      logs.unshift({
+        author: currentUser,
+        channel,
+        text,
+        time: new Date().toISOString()
+      });
+      document.getElementById('commTextInput').value = '';
+      await updateQuoteField(activeDrawerId, { comm_logs: logs });
+      renderBoard();
+    }
+
+    async function deleteCurrentQuote() {
+      if (!activeDrawerId || !canDeleteRow()) return;
+      if (!confirm('確定要永久刪除此筆詢報價案件嗎？')) return;
+      const { error } = await sb.from('quotations').delete().eq('id', activeDrawerId);
+      if (error) {
+        showToast('刪除失敗：' + error.message);
+      } else {
+        allQuotes = allQuotes.filter(q => q.id !== activeDrawerId);
+        closeDrawer();
+        renderAllViews();
+        showToast('已刪除案件');
+      }
+    }
+
+    // ==========================================
+    // 9. 新增視窗 Modal
+    // ==========================================
+    function openQuoteModal() {
+      if (getCurrentRole() === 'viewer') {
+        showToast('只讀帳號無法新增案件');
+        return;
+      }
+      document.getElementById('mOwner').innerHTML = '<option value="">-- 未指派 --</option>' +
+        operators.map(op => `<option value="${escapeHtml(op)}" ${op === currentUser ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('');
+      document.getElementById('mInquiryDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('quoteModal').classList.remove('hidden');
+    }
+    function closeQuoteModal() {
+      document.getElementById('quoteModal').classList.add('hidden');
+    }
+    async function submitQuoteModal() {
+      const cust = document.getElementById('mCustomer').value.trim();
+      const summary = document.getElementById('mSummary').value.trim();
+      if (!cust || !summary) {
+        showToast('請填寫客戶名稱與品項摘要');
+        return;
+      }
+      const inqDate = document.getElementById('mInquiryDate').value || new Date().toISOString().slice(0, 10);
+      const newRow = {
+        status: '新詢價/評估中',
+        customer_name: cust,
+        contact_person: document.getElementById('mContact').value.trim(),
+        channel: document.getElementById('mChannel').value,
+        quote_category: document.getElementById('mCategory').value,
+        owner: document.getElementById('mOwner').value,
+        priority: document.getElementById('mPriority').value,
+        summary,
+        quote_no: document.getElementById('mQuoteNo').value.trim(),
+        inquiry_date: inqDate,
+        next_follow_date: addDays(inqDate, 3),
+        currency: 'NTD',
+        amount: 0,
+        customer_files: [],
+        quote_files: [],
+        comm_logs: [],
+        updated_at: new Date().toISOString(),
+        updated_by: currentUser
+      };
+      const { data, error } = await sb.from('quotations').insert([newRow]).select();
+      if (error) {
+        showToast('建立失敗：' + error.message);
+      } else if (data && data[0]) {
+        allQuotes.unshift(data[0]);
+        closeQuoteModal();
+        updateCustomerDatalist();
+        renderAllViews();
+        showToast('✅ 已建立新詢價');
+      }
+    }
+
+    // ==========================================
+    // 10. 戰情儀表板 & 客戶戰績
+    // ==========================================
+    function initDashYearSelect() {
+      const sel = document.getElementById('dashYearSelect');
+      const curYear = new Date().getFullYear();
+      sel.innerHTML = [curYear, curYear - 1, curYear - 2].map(y => `<option value="${y}">${y} 年度</option>`).join('');
+    }
+
+    function toNtd(amount, currency) {
+      const num = Number(amount) || 0;
+      const norm = normalizeCurrency(currency);
+      if (norm === 'NTD') return num;
+      if (norm === 'USD') return num * fxRates.USD;
+      if (norm === 'EUR') return num * fxRates.EUR;
+      if (norm === 'RMB') return num * fxRates.RMB;
+      return num;
+    }
+
+    function jumpToBoardFilter(filterObj, descText) {
+      externalFilter = filterObj;
+      document.getElementById('externalFilterText').textContent = `🔎 已套用篩選：${descText}`;
+      document.getElementById('externalFilterBanner').classList.remove('hidden');
+      switchTab('board');
+    }
+
+    function renderDashboard() {
+      const year = document.getElementById('dashYearSelect').value;
+      const hideAmt = shouldHideAmount();
+
+      const targets = [
+        { owner: '劉義春', label: '通產_劉義春 詢價未報價筆數' },
+        { owner: 'Eason', label: '通產_EASON 詢價未報價筆數' },
+        { owner: '余佳臻', label: '通產_余佳臻 詢價未報價筆數' },
+        { owner: 'Tina', label: '通產_TINA 詢價未報價筆數' }
+      ];
+      document.getElementById('dashRow1').innerHTML = targets.map(t => {
+        const cnt = allQuotes.filter(q => q.owner === t.owner && q.status === '新詢價/評估中').length;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 monday-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-bold text-slate-600">${t.label}</div>
+              <button onclick='jumpToBoardFilter({owner:"${t.owner}",status:"新詢價/評估中"}, "${t.owner} 的未報價案件")' title="跳轉至看板檢視" class="p-1.5 bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 rounded-lg text-xs">▽</button>
+            </div>
+            <div class="text-3xl font-bold text-slate-800 mt-3">${cnt} <span class="text-sm font-normal text-slate-400">筆</span></div>
+          </div>
+        `;
+      }).join('');
+
+      const tracking = allQuotes.filter(q => q.status === '已報價/追蹤中');
+      const potential = allQuotes.filter(q => q.status === '主管審核中' || q.status === '已報價/追蹤中' || q.status === '議價中');
+      const wonYear = allQuotes.filter(q => q.status === '已成交/轉訂單' && (q.inquiry_date || q.created_at || '').startsWith(year));
+      const lost = allQuotes.filter(q => q.status === '未成交/結案');
+
+      const potentialAmt = potential.reduce((s, q) => s + toNtd(q.amount, q.currency), 0);
+      const wonAmt = wonYear.reduce((s, q) => s + toNtd(q.amount, q.currency), 0);
+      const lostAmt = lost.reduce((s, q) => s + toNtd(q.amount, q.currency), 0);
+
+      const fmtAmt = (v) => hideAmt ? '***' : `NT$ ${Math.round(v).toLocaleString()}`;
+
+      const kpis = [
+        { title: '通產_已報價 需追蹤', val: `${tracking.length} 筆`, sub: '狀態為「已報價/追蹤中」', color: 'text-amber-600' },
+        { title: '潛在商機_報價需追蹤的金額', val: fmtAmt(potentialAmt), sub: '追蹤中＋議價中總金額', color: 'text-indigo-600' },
+        { title: `通產_${year}報價轉訂單金額`, val: fmtAmt(wonAmt), sub: `共 ${wonYear.length} 筆成交`, color: 'text-emerald-600' },
+        { title: '通產_未成交金額', val: fmtAmt(lostAmt), sub: `共 ${lost.length} 筆結案`, color: 'text-rose-600' }
+      ];
+      document.getElementById('dashRow2').innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 monday-shadow">
+          <div class="text-xs font-bold text-slate-600">${k.title}</div>
+          <div class="text-2xl font-bold mt-2.5 ${k.color}">${k.val}</div>
+          <div class="text-[11px] text-slate-400 mt-1">${k.sub}</div>
+        </div>
+      `).join('');
+
+      const top10 = potential
+        .map(q => ({ ...q, ntd: toNtd(q.amount, q.currency) }))
+        .filter(q => q.ntd > 0)
+        .sort((a, b) => b.ntd - a.ntd)
+        .slice(0, 10);
+
+      const totalTop = top10.reduce((s, q) => s + q.ntd, 0);
+      document.getElementById('donutTotalBadge').textContent = hideAmt ? '金額隱藏' : `Top 10 合計：NT$ ${Math.round(totalTop).toLocaleString()}`;
+
+      const donutBox = document.getElementById('dashDonutContainer');
+      if (top10.length === 0) {
+        donutBox.innerHTML = '<div class="text-xs text-slate-400 py-8 text-center w-full">目前尚無具金額的追蹤中潛在商機</div>';
+        return;
+      }
+
+      const palette = ['#6366f1', '#00c875', '#fdab3d', '#e2445c', '#a25ddc', '#579bfc', '#0086c0', '#ff642e', '#9cd326', '#4eccc6'];
+      let acc = 0;
+      const r = 70, cx = 90, cy = 90, circ = 2 * Math.PI * r;
+      const circles = top10.map((item, idx) => {
+        const pct = totalTop > 0 ? item.ntd / totalTop : 0;
+        const dash = pct * circ;
+        const offset = -acc * circ;
+        acc += pct;
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent" stroke="${palette[idx]}" stroke-width="26" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${offset}" class="cursor-pointer hover:opacity-80 transition" onclick="openDrawer('${item.id}')"></circle>`;
+      }).join('');
+
+      donutBox.innerHTML = `
+        <svg width="180" height="180" viewBox="0 0 180 180" class="flex-shrink-0 -rotate-90">
+          ${circles}
+        </svg>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1 w-full text-xs">
+          ${top10.map((item, idx) => `
+            <div onclick="openDrawer('${item.id}')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:bg-indigo-50/50 cursor-pointer transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${palette[idx]}"></span>
+                <div class="truncate">
+                  <div class="font-bold text-slate-800 truncate">${escapeHtml(item.customer_name || '')}</div>
+                  <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.summary || '')}</div>
+                </div>
+              </div>
+              <div class="font-mono font-bold text-slate-700 ml-2 flex-shrink-0">${hideAmt ? '***' : `NT$ ${Math.round(item.ntd).toLocaleString()}`}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCustomers() {
+      const search = document.getElementById('custSearchInput').value.trim().toLowerCase();
+      const hideAmt = shouldHideAmount();
+      const map = {};
+
+      allQuotes.forEach(q => {
+        const name = q.customer_name || '未命名客戶';
+        if (!map[name]) map[name] = { name, total: 0, won: 0, wonAmt: 0, potAmt: 0, latest: '' };
+        const m = map[name];
+        m.total++;
+        const ntd = toNtd(q.amount, q.currency);
+        if (q.status === '已成交/轉訂單') {
+          m.won++;
+          m.wonAmt += ntd;
+        } else if (q.status === '主管審核中' || q.status === '已報價/追蹤中' || q.status === '議價中') {
+          m.potAmt += ntd;
+        }
+        const d = q.inquiry_date || (q.created_at || '').slice(0, 10);
+        if (d > m.latest) m.latest = d;
+      });
+
+      const list = Object.values(map)
+        .filter(c => !search || c.name.toLowerCase().includes(search))
+        .sort((a, b) => b.wonAmt - a.wonAmt || b.total - a.total);
+
+      document.getElementById('customersTableBody').innerHTML = list.map(c => {
+        const rate = c.total > 0 ? Math.round((c.won / c.total) * 100) : 0;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(c.name)}</td>
+            <td class="px-4 py-3 text-right">${c.total}</td>
+            <td class="px-4 py-3 text-right text-emerald-600 font-semibold">${c.won}</td>
+            <td class="px-4 py-3 text-right">${rate}%</td>
+            <td class="px-4 py-3 text-right font-mono font-semibold">${hideAmt ? '***' : `NT$ ${Math.round(c.wonAmt).toLocaleString()}`}</td>
+            <td class="px-4 py-3 text-right font-mono text-indigo-600">${hideAmt ? '***' : `NT$ ${Math.round(c.potAmt).toLocaleString()}`}</td>
+            <td class="px-4 py-3 text-slate-500">${c.latest || '-'}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick='jumpToBoardFilter({customer:${JSON.stringify(c.name)}}, "客戶「${escapeHtml(c.name)}」的所有案件")' class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg font-medium text-xs">查看案件</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 11. 系統設定 (自訂人員/密碼/權限/匯率) & 改密碼
+    // ==========================================
+    let draftOperators = [];
+    let draftPerms = {};
+    let draftPasswords = {};
+
+    function openConfigModal() {
+      const isAdmin = getCurrentRole() === 'admin';
+      document.getElementById('nonAdminWarning').classList.toggle('hidden', isAdmin);
+      document.getElementById('addOperatorBox').classList.toggle('hidden', !isAdmin);
+      document.getElementById('saveConfigBtn').classList.toggle('hidden', !isAdmin);
+
+      draftOperators = [...operators];
+      draftPerms = { ...userPerms };
+      draftPasswords = { ...userPasswords };
+      renderPermTable(isAdmin);
+
+      document.getElementById('cfgSalesEditOwnOnly').checked = permConfig.salesEditOwnOnly;
+      document.getElementById('cfgOnlyAdminDelete').checked = permConfig.onlyAdminDelete;
+      document.getElementById('cfgViewerHideAmt').checked = permConfig.viewerHideAmt;
+      document.getElementById('cfgSalesEditOwnOnly').disabled = !isAdmin;
+      document.getElementById('cfgOnlyAdminDelete').disabled = !isAdmin;
+      document.getElementById('cfgViewerHideAmt').disabled = !isAdmin;
+
+      document.getElementById('cfgFxUsd').value = fxRates.USD;
+      document.getElementById('cfgFxEur').value = fxRates.EUR;
+      document.getElementById('cfgFxRmb').value = fxRates.RMB;
+      document.getElementById('cfgFxUsd').disabled = !isAdmin;
+      document.getElementById('cfgFxEur').disabled = !isAdmin;
+      document.getElementById('cfgFxRmb').disabled = !isAdmin;
+
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+
+    function renderPermTable(isAdmin) {
+      const dis = isAdmin ? '' : 'disabled';
+      document.getElementById('permTableBody').innerHTML = draftOperators.map(op => `
+        <tr>
+          <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(op)} ${op === currentUser ? '<span class="text-[11px] text-indigo-600">(目前)</span>' : ''}</td>
+          <td class="px-3 py-2">
+            <select ${dis} onchange="draftPerms['${escapeHtml(op)}'] = this.value" class="px-2 py-1 border border-slate-200 rounded bg-white">
+              <option value="admin" ${draftPerms[op] === 'admin' ? 'selected' : ''}>主管／管理員</option>
+              <option value="sales" ${draftPerms[op] === 'sales' ? 'selected' : ''}>一般業務</option>
+              <option value="assistant" ${draftPerms[op] === 'assistant' ? 'selected' : ''}>業務助理</option>
+              <option value="viewer" ${draftPerms[op] === 'viewer' ? 'selected' : ''}>研發／只讀</option>
+            </select>
+          </td>
+          <td class="px-3 py-2">
+            <input type="text" ${dis} value="${isAdmin ? escapeHtml(draftPasswords[op] || '1234') : '****'}" onchange="draftPasswords['${escapeHtml(op)}'] = this.value" class="px-2 py-1 border border-slate-200 rounded w-28 font-mono" />
+          </td>
+          <td class="px-3 py-2 text-center">
+            ${isAdmin && op !== currentUser ? `<button onclick="removeOperatorRow('${escapeHtml(op)}')" class="text-rose-600 hover:underline">移除</button>` : '<span class="text-slate-300">-</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addOperatorRow() {
+      const name = document.getElementById('newOpName').value.trim();
+      const role = document.getElementById('newOpRole').value;
+      const pwd = document.getElementById('newOpPwd').value.trim() || '1234';
+      if (!name) return showToast('請輸入人員姓名');
+      if (draftOperators.includes(name)) return showToast('此姓名已存在');
+      draftOperators.push(name);
+      draftPerms[name] = role;
+      draftPasswords[name] = pwd;
+      document.getElementById('newOpName').value = '';
+      renderPermTable(true);
+    }
+
+    function removeOperatorRow(name) {
+      if (name === currentUser) return showToast('不可移除目前登入中的自己');
+      draftOperators = draftOperators.filter(o => o !== name);
+      delete draftPerms[name];
+      delete draftPasswords[name];
+      renderPermTable(true);
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    async function saveConfigModal() {
+      if (getCurrentRole() !== 'admin') return;
+      operators = [...draftOperators];
+      userPerms = { ...draftPerms };
+      userPasswords = { ...draftPasswords };
+      permConfig = {
+        salesEditOwnOnly: document.getElementById('cfgSalesEditOwnOnly').checked,
+        onlyAdminDelete: document.getElementById('cfgOnlyAdminDelete').checked,
+        viewerHideAmt: document.getElementById('cfgViewerHideAmt').checked
+      };
+      fxRates = {
+        USD: Number(document.getElementById('cfgFxUsd').value) || 32.5,
+        EUR: Number(document.getElementById('cfgFxEur').value) || 34.5,
+        RMB: Number(document.getElementById('cfgFxRmb').value) || 4.5
+      };
+
+      const now = new Date().toISOString();
+      const { error } = await sb.from('app_settings').upsert([
+        { key: 'permissions', value: { operators, userPerms, userPasswords, permConfig }, updated_at: now },
+        { key: 'fx_rates', value: fxRates, updated_at: now }
+      ]);
+
+      if (error) {
+        showToast('雲端同步失敗：' + error.message);
+      } else {
+        populateLoginUsers();
+        closeConfigModal();
+        renderAllViews();
+        showToast('✅ 人員名單、密碼與系統設定已雲端同步');
+      }
+    }
+
+    function openChangePasswordModal() {
+      document.getElementById('oldPwdInput').value = '';
+      document.getElementById('newPwdInput').value = '';
+      document.getElementById('confirmPwdInput').value = '';
+      document.getElementById('changePwdModal').classList.remove('hidden');
+    }
+    function closeChangePasswordModal() {
+      document.getElementById('changePwdModal').classList.add('hidden');
+    }
+    async function submitChangePassword() {
+      const oldP = document.getElementById('oldPwdInput').value;
+      const newP = document.getElementById('newPwdInput').value;
+      const confP = document.getElementById('confirmPwdInput').value;
+
+      if (oldP !== (userPasswords[currentUser] || '1234')) return showToast('舊密碼不正確');
+      if (newP.length < 4) return showToast('新密碼至少需 4 碼');
+      if (newP !== confP) return showToast('兩次輸入的新密碼不一致');
+
+      userPasswords[currentUser] = newP;
+      const { error } = await sb.from('app_settings').upsert([
+        { key: 'permissions', value: { operators, userPerms, userPasswords, permConfig }, updated_at: new Date().toISOString() }
+      ]);
+      if (error) {
+        showToast('密碼更新失敗：' + error.message);
+      } else {
+        closeChangePasswordModal();
+        showToast('✅ 密碼已更新並同步至雲端');
+      }
+    }
+
+    // ==========================================
+    // 12. CSV 匯出 & 工具函式
+    // ==========================================
+    function exportFilteredToCSV() {
+      const rows = getFilteredQuotes();
+      const hideAmt = shouldHideAmount();
+      const headers = ['客戶名稱', '品項摘要', '詢價日期', '最後更新人', '狀態', '急迫度', '凌越報價單號', '事業體來源', '報價分類', '負責業務', '幣別', '金額', '預估交期', '下次追蹤日'];
+      const csvRows = [headers.join(',')];
+      rows.forEach(r => {
+        const vals = [
+          r.customer_name, r.summary, r.inquiry_date, r.updated_by, r.status,
+          r.priority, r.quote_no, r.channel, r.quote_category, r.owner,
+          normalizeCurrency(r.currency), hideAmt ? '***' : r.amount,
+          r.lead_time, r.next_follow_date
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        csvRows.push(vals.join(','));
+      });
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `通產詢報價匯出_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    function addDays(dateStr, days) {
+      const d = new Date(dateStr);
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatShortTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d)) return '';
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+  </script>
+</body>
+</html>
+```
